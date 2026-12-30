@@ -34,7 +34,6 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       <button id="cloudSignUp">Create account</button>
       <button class="primary" id="cloudGoogleSignIn">Continue with Google</button>
       <button id="cloudCreateNotebook" class="hidden">Create my shared notebook</button>
-      <button id="cloudSync" disabled>Sync now</button>
       <button id="cloudSignOut" disabled>Sign out</button>
     </div>
     <details class="small" id="googleSetup" style="margin-top:10px">
@@ -49,7 +48,6 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     </details>
     <p class="small" id="cloudStatus" role="status" aria-live="polite">Not signed in · This device is using local storage.</p>
     <div class="row hidden" id="accountIdentity"><span class="small">Your account ID:</span><code id="accountUserId"></code><button id="copyAccountId">Copy ID</button></div>
-    <div class="row hidden" id="localBackupRow"><span class="small">This device’s previous local notebook was kept separately.</span><button id="downloadLocalBackup">Download local backup</button></div>
     <div class="panel hidden" id="sharingControls">
       <h2>Invite a friend</h2>
       <p class="hint">Ask your friend to create an account and send you their account ID. Add that ID here to give them read access and experiment-submission access.</p>
@@ -57,7 +55,6 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       <p class="small" id="memberSummary"></p>
       <div id="memberRows"></div>
     </div>
-    <div class="note hidden">Your existing local recipes are kept. The owner can upload them when creating the shared notebook, and later owner devices merge saved local recipes into the cloud. Members’ previous local data gets a separate downloadable backup.</div>
   </section>
   <div class="stats">
     <div class="stat"><b id="recipeCount">0</b><span>Saved recipes</span></div>
@@ -70,7 +67,6 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     <button class="tab" data-tab="candidates">Candidate generator</button>
     <button class="tab" data-tab="inventory">Element inventory</button>
     <button class="tab" data-tab="shortest">Shortest path</button>
-    <button class="tab" data-tab="backup">Backup / restore</button>
   </nav>
 
   <section id="recipes" class="view">
@@ -257,14 +253,6 @@ Fire</textarea>
     </div>
   </section>
 
-  <section id="backup" class="view hidden">
-    <div class="panel">
-      <h2>Backup and restore</h2><p class="hint">Export your recipes and inventory as JSON so you can move them to another device or browser.</p>
-      <div class="row"><button class="primary" id="exportData">Download backup</button><button id="copyBackup">Copy backup JSON</button><label for="importFile" class="tab" style="display:inline-block">Import backup</label><input id="importFile" type="file" accept="application/json" class="hidden"></div>
-      <div class="note">This notebook stores data in your browser on this device. Export a backup regularly; clearing browser data may erase the local copy.</div>
-      <div class="row" style="margin-top:14px"><button class="danger" id="resetData">Reset notebook to starter data</button></div>
-    </div>
-  </section>
 </main>
 <div class="toast" id="toast"></div>
 <script>
@@ -502,13 +490,8 @@ Fire</textarea>
     $('pathResults').innerHTML = '<ol style="padding-left:22px">' + path.steps.map(step => `<li style="padding:7px 0"><span class="element">${htmlEscape(step.a)}</span> + <span class="element">${htmlEscape(step.b)}</span> = <b class="element">${htmlEscape(step.result)}</b></li>`).join('') + '</ol>' + `<div class="note">Target: <b class="element">${htmlEscape(target)}</b></div>`;
   });
 
-  function getBackup(){return JSON.stringify({format:'Element Merge Lab backup',version:1,exportedAt:new Date().toISOString(),recipes:state.recipes,inventory:state.inventory,nextId:state.nextId},null,2);}
   function copyText(text){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(()=>toast('Copied')).catch(()=>fallbackCopy(text));else fallbackCopy(text);}
-  function fallbackCopy(text){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Copied');}catch(e){toast('Copy unavailable; use Download backup');}ta.remove();}
-  $('exportData').addEventListener('click',()=>{const blob=new Blob([getBackup()],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='element-merge-lab-backup.json';a.click();URL.revokeObjectURL(url);});
-  $('copyBackup').addEventListener('click',()=>copyText(getBackup()));
-  $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data.recipes)||!Array.isArray(data.inventory))throw new Error('Invalid backup');state={recipes:data.recipes,inventory:data.inventory,nextId:Number(data.nextId)||data.recipes.length+1};persist();$('inventoryNames').value=state.inventory.join('\n');$('candidateNames').value=state.inventory.join('\n');renderRecipes();toast('Backup imported');}catch(err){toast('Could not import that backup');}e.target.value='';});
-  $('resetData').addEventListener('click',()=>{if(confirm('Reset this notebook to the starter recipes? Your current local data will be replaced.')){state=freshState();persist();$('inventoryNames').value=state.inventory.join('\n');$('candidateNames').value=state.inventory.join('\n');renderRecipes();toast('Starter data restored');}});
+  function fallbackCopy(text){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Copied');}catch(e){toast('Copy unavailable.');}ta.remove();}
 
   // Supabase browser configuration: publishable key only; never place a secret/service-role key here.
   const SUPABASE_URL = 'https://xecxmdhpxhbbivxjmval.supabase.co';
@@ -588,7 +571,6 @@ Fire</textarea>
   }
   function updateCloudButtons() {
     const signedIn = !!cloudUser;
-    $('cloudSync').disabled = cloudRole !== 'owner';
     $('cloudSignOut').disabled = !signedIn;
     $('cloudHint').classList.toggle('hidden', signedIn);
     $('cloudAuthFields').classList.toggle('hidden', signedIn);
@@ -596,7 +578,6 @@ Fire</textarea>
     $('cloudSignUp').classList.toggle('hidden', signedIn);
     $('cloudGoogleSignIn').classList.toggle('hidden', signedIn);
     $('googleSetup').classList.toggle('hidden', signedIn);
-    $('cloudSync').classList.toggle('hidden', !signedIn || cloudRole !== 'owner');
     $('cloudSignOut').classList.toggle('hidden', !signedIn);
     const googleLinked = signedIn && (cloudUser.identities || []).some(identity => identity.provider === 'google');
     $('cloudGoogleSignIn').disabled = googleLinked;
@@ -606,7 +587,6 @@ Fire</textarea>
     $('suggestionsPanel').classList.toggle('hidden', cloudRole !== 'owner');
     $('accountIdentity').classList.toggle('hidden', !signedIn);
     $('accountUserId').textContent = signedIn ? cloudUser.id : '';
-    $('localBackupRow').classList.toggle('hidden', !localStorage.getItem(LOCAL_BACKUP_KEY));
     $('recipeStatus').disabled = cloudRole === 'member';
     $('recipeRoleHint').textContent = cloudRole === 'member' ? 'As an invited member, this is sent as an experiment for owner review.' : '';
     if (cloudRole === 'member') {
@@ -809,7 +789,6 @@ Fire</textarea>
   function storeLocalBackup(notebook) {
     const saved=stateFromNotebook(notebook);
     localStorage.setItem(LOCAL_BACKUP_KEY,JSON.stringify(saved));
-    $('localBackupRow').classList.remove('hidden');
   }
   async function createOwnerNotebook() {
     if (!cloudUser || cloudRole!=='local') return;
@@ -873,15 +852,6 @@ Fire</textarea>
     setCloudStatus('Friend invited as a suggestor.');
   });
   $('copyAccountId').addEventListener('click',()=>{if(cloudUser)copyText(cloudUser.id);});
-  $('downloadLocalBackup').addEventListener('click',()=>{
-    const raw=localStorage.getItem(LOCAL_BACKUP_KEY);if(!raw)return;
-    try{
-      const saved=JSON.parse(raw);
-      const backup={format:'Element Merge Lab backup',version:1,exportedAt:new Date().toISOString(),recipes:saved.recipes,inventory:saved.inventory,nextId:saved.nextId};
-      const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
-      const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='element-merge-lab-local-backup.json';a.click();URL.revokeObjectURL(url);
-    }catch(error){setCloudStatus('Could not read the local backup.');}
-  });
   $('cloudCreateNotebook').addEventListener('click',()=>createOwnerNotebook());
   $('cloudGoogleSignIn').addEventListener('click',async()=>{
     if(!cloudClient){setCloudStatus('Cloud client is still loading. Refresh and try again.');return;}
@@ -912,10 +882,6 @@ Fire</textarea>
     const {data,error}=await cloudClient.auth.signInWithPassword({email,password});
     if(error){setCloudStatus('Sign-in failed: '+error.message);return;}
     await queueCloudSession(data.session);
-  });
-  $('cloudSync').addEventListener('click',async()=>{
-    try{await pushOwnerNotebookToCloud();setCloudStatus('Cloud sync complete · Live updates remain on.');}
-    catch(error){setCloudStatus('Sync failed: '+(error.message||'unknown error'));}
   });
   $('cloudSignOut').addEventListener('click',async()=>{
     if(!cloudClient)return;
