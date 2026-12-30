@@ -18,13 +18,13 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
 <body>
 <main>
   <header class="top">
-    <div><div class="eyebrow">Personal recipe notebook</div><h1 class="title">Element Merge Lab</h1><div class="sub">Track discoveries, preserve exact element names, and generate untested pairs. Nothing is autocorrected or case-normalized.</div></div>
+    <div><div class="eyebrow">Shared recipe notebook</div><h1 class="title">Element Merge Lab</h1><div class="sub">Track discoveries, preserve exact element names, and generate untested pairs. Nothing is autocorrected or case-normalized.</div></div>
     <div class="pill" id="connectionStatus">Local only · Saved in this browser</div>
   </header>
 
   <section class="panel" id="cloudPanel">
-    <h2>Cloud sync</h2>
-    <p class="hint">Sign in to keep the same notebook on your phone and PC. Your existing local notebook remains on this device until you choose to sync it.</p>
+    <h2>Shared recipe notebook</h2>
+    <p class="hint">Sign in from any device. The notebook owner controls confirmed recipes; invited members can read the shared notebook and send experiments for review.</p>
     <div class="grid">
       <div class="field"><label for="cloudEmail">Email</label><input id="cloudEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
       <div class="field"><label for="cloudPassword">Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password"></div>
@@ -32,11 +32,21 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     <div class="row" style="margin-top:10px">
       <button class="primary" id="cloudSignIn">Sign in</button>
       <button id="cloudSignUp">Create account</button>
+      <button id="cloudCreateNotebook" class="hidden">Create my shared notebook</button>
       <button id="cloudSync" disabled>Sync now</button>
       <button id="cloudSignOut" disabled>Sign out</button>
     </div>
     <p class="small" id="cloudStatus" role="status" aria-live="polite">Not signed in · This device is using local storage.</p>
-    <div class="note">On your first sign-in from the device with your saved recipes, the local notebook will be uploaded if the cloud is empty. On another device, you can load the cloud copy. Never enter a Supabase secret key here.</div>
+    <div class="row hidden" id="accountIdentity"><span class="small">Your account ID:</span><code id="accountUserId"></code><button id="copyAccountId">Copy ID</button></div>
+    <div class="row hidden" id="localBackupRow"><span class="small">This device’s previous local notebook was kept separately.</span><button id="downloadLocalBackup">Download local backup</button></div>
+    <div class="panel hidden" id="sharingControls">
+      <h2>Invite a friend</h2>
+      <p class="hint">Ask your friend to create an account and send you their account ID. Add that ID here to give them read access and experiment-submission access.</p>
+      <div class="row"><input id="inviteMemberId" autocomplete="off" placeholder="Friend’s Supabase account ID" style="flex:1;min-width:220px"><button class="primary" id="addMember">Invite as suggestor</button></div>
+      <p class="small" id="memberSummary"></p>
+      <div id="memberRows"></div>
+    </div>
+    <div class="note">Your existing local recipes are kept. The owner can upload them when creating the shared notebook, and later owner devices merge saved local recipes into the cloud. Members’ previous local data gets a separate downloadable backup.</div>
   </section>
   <div class="stats">
     <div class="stat"><b id="recipeCount">0</b><span>Saved recipes</span></div>
@@ -62,6 +72,12 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       </div>
       <div class="tablewrap"><table><thead><tr><th>Ingredient A</th><th>Ingredient B</th><th>Result</th><th>Status</th><th></th></tr></thead><tbody id="recipeRows"></tbody></table></div>
       <div id="recipeEmpty" class="empty hidden">No matching recipes yet.</div>
+      <div class="panel hidden" id="suggestionsPanel">
+        <h2>Experiment inbox</h2>
+        <p class="hint">Suggestions stay separate until you approve them. Approval adds a confirmed recipe to the shared notebook.</p>
+        <div id="suggestionList"></div>
+        <div id="suggestionEmpty" class="empty hidden">No suggestions yet.</div>
+      </div>
       <div class="note">Merge order is treated as irrelevant when checking whether a pair has already been tested. Different capitalization, punctuation, apostrophes, and spaces remain different element names.</div>
     </div>
   </section>
@@ -73,7 +89,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
         <div class="field"><label for="ingredientA">Ingredient A</label><input id="ingredientA" autocomplete="off" required placeholder="e.g. Yang Mills"></div>
         <div class="field"><label for="ingredientB">Ingredient B</label><input id="ingredientB" autocomplete="off" required placeholder="e.g. Mass Gap"></div>
         <div class="field full"><label for="mergeResult">Result element</label><input id="mergeResult" autocomplete="off" required placeholder="Exact result name"></div>
-        <div class="field"><label for="recipeStatus">Record type</label><select id="recipeStatus"><option value="confirmed">Confirmed result</option><option value="experiment">Experiment / uncertain</option></select></div>
+        <div class="field"><label for="recipeStatus">Record type</label><select id="recipeStatus"><option value="confirmed">Confirmed result</option><option value="experiment">Experiment / uncertain</option></select><div class="small" id="recipeRoleHint"></div></div>
         <div class="field"><label>Combined ingredient-name length</label><input id="lengthPreview" readonly value="0 / 50"></div>
         <div class="field full"><div class="row"><button class="primary" type="submit">Save merge</button><button type="button" id="clearRecipe">Clear fields</button></div><div class="small" id="lengthMessage">The 50-character check counts both ingredient names, not the plus sign.</div></div>
       </form>
@@ -245,6 +261,7 @@ Fire</textarea>
   'use strict';
   const STORE_KEY = 'element-merge-lab-v1';
   const MAX_PAIR_LENGTH = 50;
+  const localStateWasSaved = localStorage.getItem(STORE_KEY) !== null;
   const starterRecipes = [
     ['Yang Mills Mass Gap','Yang Mills Will Prepend I Will','Yang-Mills Theory','confirmed'],
     ['Yang-Mills Theory','Higgs Mechanism','Quantum Field Theory','confirmed'],
@@ -326,24 +343,73 @@ Fire</textarea>
       const hay=[r.a,r.b,r.result].join('\n');
       return !q || (sensitive?hay.includes(q):hay.toLocaleLowerCase().includes(q.toLocaleLowerCase()));
     }).slice().reverse();
-    $('recipeRows').innerHTML=rows.map(r=>`<tr><td class="element">${htmlEscape(r.a)}</td><td class="element">${htmlEscape(r.b)}</td><td class="element">${htmlEscape(r.result)}</td><td><span class="status ${r.status==='experiment'?'test':''}">${r.status==='experiment'?'Experiment':'Confirmed'}</span></td><td><button class="danger" data-delete="${r.id}" aria-label="Delete recipe">Delete</button></td></tr>`).join('');
+    $('recipeRows').innerHTML=rows.map(r=>{
+      const actions=cloudRole==='member'?'<span class="small">Owner managed</span>':`<button class="danger" data-delete="${r.id}" aria-label="Delete recipe">Delete</button>`;
+      return `<tr><td class="element">${htmlEscape(r.a)}</td><td class="element">${htmlEscape(r.b)}</td><td class="element">${htmlEscape(r.result)}</td><td><span class="status ${r.status==='experiment'?'test':''}">${r.status==='experiment'?'Experiment':'Confirmed'}</span></td><td>${actions}</td></tr>`;
+    }).join('');
     $('recipeEmpty').classList.toggle('hidden',rows.length!==0);
-    document.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>{state.recipes=state.recipes.filter(r=>r.id!==Number(b.dataset.delete));persist();renderRecipes();toast('Recipe deleted');}));
+    document.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>{
+      if(cloudRole==='member'){toast('Only the notebook owner can change shared recipes');return;}
+      state.recipes=state.recipes.filter(r=>r.id!==Number(b.dataset.delete));persist();renderRecipes();toast('Recipe deleted');
+    }));
   }
   $('recipeSearch').addEventListener('input',renderRecipes);$('caseSearch').addEventListener('change',renderRecipes);$('statusFilter').addEventListener('change',renderRecipes);
   function updateLength(){const a=$('ingredientA').value,b=$('ingredientB').value,n=a.length+b.length;$('lengthPreview').value=`${n} / ${MAX_PAIR_LENGTH}`;$('lengthMessage').textContent=n>MAX_PAIR_LENGTH?'Too long: reduce the combined ingredient-name length to 50 characters or fewer.':'Within the 50-character combined-name limit.';$('lengthMessage').style.color=n>MAX_PAIR_LENGTH?'var(--bad)':'var(--muted)';}
   ['ingredientA','ingredientB'].forEach(id=>$(id).addEventListener('input',updateLength));
-  $('recipeForm').addEventListener('submit',e=>{e.preventDefault();const a=$('ingredientA').value,b=$('ingredientB').value,result=$('mergeResult').value,status=$('recipeStatus').value;if(a.length+b.length>MAX_PAIR_LENGTH){toast('Pair exceeds 50 characters');return;}const pair=exactPairKey(a,b);if(status==='confirmed'){const old=state.recipes.find(r=>r.status==='confirmed'&&exactPairKey(r.a,r.b)===pair);if(old){if(old.result===result){toast('That confirmed result is already saved');return;}old.a=a;old.b=b;old.result=result;old.createdAt=new Date().toISOString();}else{state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});}}else{const duplicate=state.recipes.some(r=>r.status==='experiment'&&exactPairKey(r.a,r.b)===pair&&r.result===result);if(duplicate){toast('That experiment is already saved');return;}state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});}[a,b,result].forEach(x=>{if(!state.inventory.includes(x))state.inventory.push(x)});persist();e.target.reset();updateLength();toast(status==='experiment'?'Experiment saved separately':'Confirmed result saved');showTab('recipes');});
-  $('clearRecipe').addEventListener('click',()=>{$('recipeForm').reset();updateLength();});
-  $('bulkSave').addEventListener('click',()=>{
-    const lines=$('bulkRecipes').value.split(/\r?\n/); let added=0,updated=0,duplicates=0,tooLong=0,invalid=[];
-    const status=$('bulkAsExperiment').checked?'experiment':'confirmed';
-    for(let i=0;i<lines.length;i++){const line=lines[i];if(line.length===0)continue;const m=line.match(/^(.+?) \+ (.+?) = (.*)$/);if(!m){invalid.push(i+1);continue;}const a=m[1],b=m[2],result=m[3];if(a.length+b.length>MAX_PAIR_LENGTH){tooLong++;continue;}const pair=exactPairKey(a,b);if(status==='confirmed'){const old=state.recipes.find(r=>r.status==='confirmed'&&exactPairKey(r.a,r.b)===pair);if(old){if(old.result===result){duplicates++;continue;}old.a=a;old.b=b;old.result=result;old.createdAt=new Date().toISOString();updated++;}else{state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});added++;}}else{const duplicate=state.recipes.some(r=>r.status==='experiment'&&exactPairKey(r.a,r.b)===pair&&r.result===result);if(duplicate){duplicates++;continue;}state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});added++;}[a,b,result].forEach(x=>{if(!state.inventory.includes(x))state.inventory.push(x)});}
-    persist();renderRecipes();$('inventoryNames').value=state.inventory.join('\n');$('candidateNames').value=state.inventory.join('\n');
-    $('bulkSummary').textContent=`Added ${added}; updated ${updated} confirmed results; skipped ${duplicates} duplicates; ${tooLong} over 50 chars; ${invalid.length} invalid lines${invalid.length?' (line '+invalid.slice(0,12).join(', ')+(invalid.length>12?', …':'')+')':''}.`;
-    toast(`Added ${added} merges`);
+  $('recipeForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const a=$('ingredientA').value,b=$('ingredientB').value,result=$('mergeResult').value;
+    const status=cloudRole==='member'?'experiment':$('recipeStatus').value;
+    if(a.length+b.length>MAX_PAIR_LENGTH){toast('Pair exceeds 50 characters');return;}
+    if(cloudRole==='member'){
+      try{await submitSuggestion(a,b,result);e.target.reset();updateLength();toast('Experiment sent to the notebook owner');}
+      catch(error){setCloudStatus('Suggestion failed: '+(error.message||'unknown error'));}
+      return;
+    }
+    const pair=exactPairKey(a,b);
+    if(status==='confirmed'){
+      const old=state.recipes.find(r=>r.status==='confirmed'&&exactPairKey(r.a,r.b)===pair);
+      if(old){if(old.result===result){toast('That confirmed result is already saved');return;}old.a=a;old.b=b;old.result=result;old.createdAt=new Date().toISOString();}
+      else{state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});}
+    }else{
+      const duplicate=state.recipes.some(r=>r.status==='experiment'&&exactPairKey(r.a,r.b)===pair&&r.result===result);
+      if(duplicate){toast('That experiment is already saved');return;}
+      state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});
+    }
+    [a,b,result].forEach(x=>{if(!state.inventory.includes(x))state.inventory.push(x)});
+    persist();e.target.reset();updateLength();toast(status==='experiment'?'Experiment saved separately':'Confirmed result saved');showTab('recipes');
   });
-  $('bulkClear').addEventListener('click',()=>{$('bulkRecipes').value='';$('bulkSummary').textContent='Batch cleared.';});
+  $('clearRecipe').addEventListener('click',()=>{$('recipeForm').reset();updateLength();});
+  $('bulkSave').addEventListener('click',async()=>{
+    const lines=$('bulkRecipes').value.split(/\r?\n/); let added=0,updated=0,duplicates=0,tooLong=0,invalid=[];
+    if(cloudRole==='member'&&!$('bulkAsExperiment').checked){$('bulkSummary').textContent='Members can submit only experiments.';return;}
+    const status=cloudRole==='member'?'experiment':($('bulkAsExperiment').checked?'experiment':'confirmed');
+    for(let i=0;i<lines.length;i++){
+      const line=lines[i];if(line.length===0)continue;
+      const m=line.match(/^(.+?) \+ (.+?) = (.*)$/);if(!m){invalid.push(i+1);continue;}
+      const a=m[1],b=m[2],result=m[3];if(a.length+b.length>MAX_PAIR_LENGTH){tooLong++;continue;}
+      if(cloudRole==='member'){
+        try{await submitSuggestion(a,b,result);added++;}
+        catch(error){invalid.push(i+1);}
+        continue;
+      }
+      const pair=exactPairKey(a,b);
+      if(status==='confirmed'){
+        const old=state.recipes.find(r=>r.status==='confirmed'&&exactPairKey(r.a,r.b)===pair);
+        if(old){if(old.result===result){duplicates++;continue;}old.a=a;old.b=b;old.result=result;old.createdAt=new Date().toISOString();updated++;}
+        else{state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});added++;}
+      }else{
+        const duplicate=state.recipes.some(r=>r.status==='experiment'&&exactPairKey(r.a,r.b)===pair&&r.result===result);
+        if(duplicate){duplicates++;continue;}
+        state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});added++;
+      }
+      [a,b,result].forEach(x=>{if(!state.inventory.includes(x))state.inventory.push(x)});
+    }
+    if(cloudRole!=='member'){persist();renderRecipes();$('inventoryNames').value=state.inventory.join('\n');$('candidateNames').value=state.inventory.join('\n');}
+    $('bulkSummary').textContent=(cloudRole==='member'?'Sent ':'Added ')+added+(cloudRole==='member'?' experiments; ':'; ')+(cloudRole==='member'?'':`updated ${updated} confirmed results; skipped ${duplicates} duplicates; `)+`${tooLong} over 50 chars; ${invalid.length} invalid lines${invalid.length?' (line '+invalid.slice(0,12).join(', ')+(invalid.length>12?', …':'')+')':''}.`;
+    toast(cloudRole==='member'?'Experiments sent':'Added '+added+' merges');
+  });
+    $('bulkClear').addEventListener('click',()=>{$('bulkRecipes').value='';$('bulkSummary').textContent='Batch cleared.';});
   $('inventoryNames').value=state.inventory.join('\n');
   $('saveInventory').addEventListener('click',()=>{const vals=$('inventoryNames').value.split('\n').filter(x=>x.length>0);state.inventory=[...new Set(vals)];persist();$('inventorySummary').textContent=`Saved ${state.inventory.length} exact element names.`;toast('Inventory saved');});
   $('loadInventoryFromRecipes').addEventListener('click',()=>{const all=[...state.inventory];state.recipes.forEach(r=>[r.a,r.b,r.result].forEach(x=>{if(!all.includes(x))all.push(x)}));state.inventory=all;$('inventoryNames').value=all.join('\n');persist();$('inventorySummary').textContent=`Added names from recipes; ${all.length} total.`;});
@@ -436,138 +502,425 @@ Fire</textarea>
   // Supabase browser configuration: publishable key only; never place a secret/service-role key here.
   const SUPABASE_URL = 'https://xecxmdhpxhbbivxjmval.supabase.co';
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Jt70Z4BpR8S6ObCUDbekWA_cX-qSLi-';
+  const LOCAL_BACKUP_KEY = 'element-merge-lab-local-before-sharing-v1';
   let cloudClient = null;
   let cloudUser = null;
+  let cloudOwnerId = null;
+  let cloudRole = 'local';
   let cloudSaveTimer = null;
+  let cloudSaveInFlight = false;
+  let cloudSaveAgain = false;
+  let ownerDirty = false;
+  let localEditRevision = 0;
+  let loadingCloud = false;
+  let realtimeChannel = null;
+  let membershipChannel = null;
+  let sessionQueue = Promise.resolve();
+  let pendingLocalMerge = localStateWasSaved;
+  const initialLocalNotebook = JSON.parse(JSON.stringify(state));
+
   function setCloudStatus(message) {
     $('cloudStatus').textContent = message;
-    $('connectionStatus').textContent = cloudUser ? 'Cloud account · Signed in' : 'Local only · Saved in this browser';
+    $('connectionStatus').textContent = cloudRole === 'owner' ? 'Shared notebook · Owner' : cloudRole === 'member' ? 'Shared notebook · Suggestor' : cloudUser ? 'Signed in · No shared notebook' : 'Local only · Saved in this browser';
   }
-  function updateCloudButtons() {
-    $('cloudSync').disabled = !cloudUser;
-    $('cloudSignOut').disabled = !cloudUser;
-    $('cloudSignIn').disabled = !!cloudUser;
-    $('cloudSignUp').disabled = !!cloudUser;
+  function stateFromNotebook(value) {
+    const recipes = value && Array.isArray(value.recipes) ? value.recipes.map(r => ({...r})) : [];
+    const inventory = value && Array.isArray(value.inventory) ? value.inventory.slice() : [];
+    const nextId = Number(value && value.nextId) || recipes.length + 1;
+    return {recipes, inventory, nextId:Math.max(1,nextId)};
   }
-  async function pushLocalNotebookToCloud() {
-    if (!cloudUser) return;
-    setCloudStatus('Uploading this device’s notebook…');
-    const notebook = { recipes: state.recipes, inventory: state.inventory, nextId: state.nextId };
-    const { error } = await cloudClient.from('recipe_notebooks').upsert({
-      user_id: cloudUser.id,
-      notebook,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'user_id' });
-    if (error) throw error;
-    setCloudStatus(`Synced ${state.recipes.length} recipes to your cloud notebook.`);
+  function currentNotebook() {
+    return {recipes:state.recipes, inventory:state.inventory, nextId:state.nextId};
   }
-  async function loadNotebookFromCloud() {
-    if (!cloudUser) return;
-    setCloudStatus('Checking for a cloud notebook…');
-    const { data, error } = await cloudClient.from('recipe_notebooks')
-      .select('notebook').eq('user_id', cloudUser.id).maybeSingle();
-    if (error) throw error;
-    if (!data || !data.notebook || !Array.isArray(data.notebook.recipes) || !Array.isArray(data.notebook.inventory)) {
-      await pushLocalNotebookToCloud();
-      setCloudStatus(`First sync complete · Uploaded ${state.recipes.length} local recipes.`);
-      return;
-    }
-    const localHasData = state.recipes.length > 0 || state.inventory.length > 0;
-    if (localHasData) {
-      const useCloud = confirm('A cloud notebook already exists. Press OK to load the cloud copy onto this device. Press Cancel to upload this device’s local notebook and replace the cloud copy.');
-      if (!useCloud) {
-        await pushLocalNotebookToCloud();
-        return;
+  function sameNotebook(left, right) {
+    return JSON.stringify(stateFromNotebook(left)) === JSON.stringify(stateFromNotebook(right));
+  }
+  function mergeNotebooks(primary, secondary) {
+    const merged = stateFromNotebook(primary);
+    const seen = new Set();
+    let nextId = Math.max(Number(merged.nextId)||1, 1);
+    for (const recipe of merged.recipes) {
+      if (typeof recipe.id === 'number') nextId = Math.max(nextId, recipe.id + 1);
+      if (typeof recipe.a === 'string' && typeof recipe.b === 'string' && typeof recipe.result === 'string') {
+        seen.add(JSON.stringify([exactPairKey(recipe.a,recipe.b),recipe.result,recipe.status]));
       }
     }
-    state = {
-      recipes: data.notebook.recipes,
-      inventory: data.notebook.inventory,
-      nextId: Number(data.notebook.nextId) || data.notebook.recipes.length + 1
-    };
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    const incoming = stateFromNotebook(secondary);
+    for (const recipe of incoming.recipes) {
+      if (typeof recipe.a !== 'string' || typeof recipe.b !== 'string' || typeof recipe.result !== 'string') continue;
+      const signature = JSON.stringify([exactPairKey(recipe.a,recipe.b),recipe.result,recipe.status]);
+      if (seen.has(signature)) continue;
+      merged.recipes.push({...recipe,id:nextId++});
+      seen.add(signature);
+    }
+    for (const name of incoming.inventory) if (!merged.inventory.includes(name)) merged.inventory.push(name);
+    merged.nextId = Math.max(nextId, Number(incoming.nextId)||1);
+    return merged;
+  }
+  function renderNotebookState() {
     $('inventoryNames').value = state.inventory.join('\n');
     $('candidateNames').value = state.inventory.join('\n');
     updateStats();
     renderRecipes();
-    setCloudStatus(`Loaded ${state.recipes.length} recipes from the cloud.`);
   }
+  function applyNotebookState(notebook) {
+    state = stateFromNotebook(notebook);
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    renderNotebookState();
+  }
+  function clearRealtimeChannels() {
+    if (cloudClient && realtimeChannel) cloudClient.removeChannel(realtimeChannel);
+    if (cloudClient && membershipChannel) cloudClient.removeChannel(membershipChannel);
+    realtimeChannel = null;
+    membershipChannel = null;
+  }
+  function updateCloudButtons() {
+    const signedIn = !!cloudUser;
+    $('cloudSync').disabled = cloudRole !== 'owner';
+    $('cloudSignOut').disabled = !signedIn;
+    $('cloudSignIn').disabled = signedIn;
+    $('cloudSignUp').disabled = signedIn;
+    $('cloudCreateNotebook').classList.toggle('hidden', !signedIn || cloudRole !== 'local');
+    $('sharingControls').classList.toggle('hidden', cloudRole !== 'owner');
+    $('suggestionsPanel').classList.toggle('hidden', cloudRole !== 'owner');
+    $('accountIdentity').classList.toggle('hidden', !signedIn);
+    $('accountUserId').textContent = signedIn ? cloudUser.id : '';
+    $('localBackupRow').classList.toggle('hidden', !localStorage.getItem(LOCAL_BACKUP_KEY));
+    $('recipeStatus').disabled = cloudRole === 'member';
+    $('recipeRoleHint').textContent = cloudRole === 'member' ? 'As an invited member, this is sent as an experiment for owner review.' : '';
+    if (cloudRole === 'member') {
+      $('recipeStatus').value = 'experiment';
+      $('bulkAsExperiment').checked = true;
+      $('bulkAsExperiment').disabled = true;
+    } else {
+      $('bulkAsExperiment').disabled = false;
+    }
+    renderRecipes();
+  }
+  function scheduleOwnerSave() {
+    if (cloudRole !== 'owner' || !cloudClient) return;
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(() => {
+      pushOwnerNotebookToCloud().catch(error => setCloudStatus('Auto-sync failed: '+(error.message||'unknown error')));
+    }, 500);
+  }
+  async function pushOwnerNotebookToCloud() {
+    if (cloudRole !== 'owner' || !cloudUser) return;
+    if (cloudSaveInFlight) { cloudSaveAgain = true; return; }
+    cloudSaveInFlight = true;
+    const sentRevision = localEditRevision;
+    const notebook = currentNotebook();
+    try {
+      setCloudStatus('Syncing owner changes…');
+      const {error} = await cloudClient.from('recipe_notebooks').upsert({
+        user_id:cloudUser.id,
+        notebook,
+        updated_at:new Date().toISOString()
+      }, {onConflict:'user_id'});
+      if (error) throw error;
+      if (sentRevision === localEditRevision) ownerDirty = false;
+      setCloudStatus('Live notebook saved · '+state.recipes.length+' recipes.');
+    } finally {
+      cloudSaveInFlight = false;
+      if (cloudSaveAgain) {
+        cloudSaveAgain = false;
+        scheduleOwnerSave();
+      }
+    }
+  }
+  async function fetchSharedNotebook(ownerId) {
+    const {data,error} = await cloudClient.from('recipe_notebooks').select('notebook,updated_at').eq('user_id',ownerId).maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+  async function onNotebookRealtime() {
+    if (!cloudOwnerId) return;
+    const row = await fetchSharedNotebook(cloudOwnerId);
+    if (!row || sameNotebook(row.notebook,currentNotebook())) return;
+    if (cloudRole === 'owner' && (ownerDirty || cloudSaveInFlight)) {
+      const merged = mergeNotebooks(row.notebook,currentNotebook());
+      applyNotebookState(merged);
+      ownerDirty = true;
+      localEditRevision++;
+      scheduleOwnerSave();
+    } else {
+      applyNotebookState(row.notebook);
+      setCloudStatus('Notebook updated live · '+state.recipes.length+' recipes.');
+    }
+  }
+  async function refreshMembers() {
+    if (cloudRole !== 'owner' || !cloudUser) return;
+    const {data,error} = await cloudClient.from('notebook_members').select('member_id,role').eq('notebook_owner',cloudUser.id).order('member_id');
+    if (error) throw error;
+    const members = data || [];
+    $('memberSummary').textContent = members.length+' invited member'+(members.length===1?'':'s')+'.';
+    $('memberRows').innerHTML = members.length ? members.map(m =>
+      '<div class="candidate"><span class="element">'+htmlEscape(m.member_id)+' · '+htmlEscape(m.role)+'</span><button class="danger" data-remove-member="'+htmlEscape(m.member_id)+'">Remove</button></div>'
+    ).join('') : '<div class="small">No friends invited yet.</div>';
+    document.querySelectorAll('[data-remove-member]').forEach(button => button.addEventListener('click',async()=>{
+      const memberId=button.dataset.removeMember;
+      const {error}=await cloudClient.from('notebook_members').delete().eq('notebook_owner',cloudUser.id).eq('member_id',memberId);
+      if(error){setCloudStatus('Could not remove member: '+error.message);return;}
+      await refreshMembers();
+      setCloudStatus('Member access removed.');
+    }));
+  }
+  async function refreshSuggestions() {
+    if (cloudRole !== 'owner' || !cloudUser) return;
+    const {data,error} = await cloudClient.from('notebook_suggestions')
+      .select('id,notebook_id,user_id,ingredient_a,ingredient_b,proposed_result,status')
+      .eq('notebook_id',cloudUser.id).order('id',{ascending:false});
+    if (error) throw error;
+    const rows=data||[];
+    $('suggestionEmpty').classList.toggle('hidden',rows.length!==0);
+    $('suggestionList').innerHTML=rows.map(s=>{
+      const status=String(s.status||'experiment');
+      const controls=status==='experiment'
+        ? '<div class="row"><button class="primary" data-approve-suggestion="'+htmlEscape(s.id)+'">Approve as confirmed</button><button class="danger" data-reject-suggestion="'+htmlEscape(s.id)+'">Reject</button></div>'
+        : '<span class="small">Reviewed by owner</span>';
+      return '<div class="candidate"><div><span class="element">'+htmlEscape(s.ingredient_a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(s.ingredient_b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(s.proposed_result)+'</b><div class="small">Submitted by '+htmlEscape(s.user_id)+' · '+htmlEscape(status)+'</div></div>'+controls+'</div>';
+    }).join('');
+    document.querySelectorAll('[data-approve-suggestion]').forEach(button=>button.addEventListener('click',async()=>{
+      button.disabled=true;
+      try {
+        const {error}=await cloudClient.rpc('approve_notebook_suggestion',{p_suggestion_id:button.dataset.approveSuggestion});
+        if(error) throw error;
+        await onNotebookRealtime();
+        await refreshSuggestions();
+        toast('Suggestion approved and confirmed');
+      } catch(error) {
+        button.disabled=false;
+        setCloudStatus('Approval failed: '+(error.message||'unknown error'));
+      }
+    }));
+    document.querySelectorAll('[data-reject-suggestion]').forEach(button=>button.addEventListener('click',async()=>{
+      button.disabled=true;
+      const {error}=await cloudClient.from('notebook_suggestions').update({status:'rejected'}).eq('id',button.dataset.rejectSuggestion).eq('notebook_id',cloudUser.id);
+      if(error){button.disabled=false;setCloudStatus('Rejection failed: '+error.message);return;}
+      await refreshSuggestions();
+      setCloudStatus('Suggestion rejected.');
+    }));
+  }
+  function startOwnerRealtime(ownerId) {
+    clearRealtimeChannels();
+    realtimeChannel=cloudClient.channel('element-merge-notebook-'+ownerId)
+      .on('postgres_changes',{event:'*',schema:'public',table:'recipe_notebooks',filter:'user_id=eq.'+ownerId},()=>{onNotebookRealtime().catch(error=>setCloudStatus('Live update failed: '+error.message));})
+      .on('postgres_changes',{event:'*',schema:'public',table:'notebook_suggestions',filter:'notebook_id=eq.'+ownerId},()=>{refreshSuggestions().catch(error=>setCloudStatus('Suggestion refresh failed: '+error.message));})
+      .on('postgres_changes',{event:'*',schema:'public',table:'notebook_members',filter:'notebook_owner=eq.'+ownerId},()=>{refreshMembers().catch(error=>setCloudStatus('Member refresh failed: '+error.message));})
+      .on('postgres_changes',{event:'*',schema:'public',table:'notebook_members',filter:'member_id=eq.'+cloudUser.id},()=>{queueCloudSession({user:cloudUser});})
+      .subscribe(status=>{if(status==='SUBSCRIBED')setCloudStatus('Live updates connected · '+state.recipes.length+' recipes.');});
+  }
+  function startMembershipDiscovery(userId) {
+    clearRealtimeChannels();
+    membershipChannel=cloudClient.channel('element-merge-invites-'+userId)
+      .on('postgres_changes',{event:'*',schema:'public',table:'notebook_members',filter:'member_id=eq.'+userId},()=>{queueCloudSession({user:cloudUser});})
+      .subscribe(status=>{if(status==='SUBSCRIBED')setCloudStatus('Signed in · Waiting for a notebook invitation or owner setup.');});
+  }
+  function queueCloudSession(session) {
+    sessionQueue=sessionQueue.then(()=>handleCloudSession(session)).catch(error=>{
+      setCloudStatus('Cloud setup error: '+(error.message||'unknown error'));
+    });
+    return sessionQueue;
+  }
+  async function handleCloudSession(session) {
+    if (!session || !session.user) { handleSignedOut(); return; }
+    const user=session.user;
+    if (cloudUser && cloudUser.id===user.id && cloudRole==='owner' && cloudOwnerId===user.id) return;
+    const previousRole=cloudRole;
+    cloudUser=user;
+    updateCloudButtons();
+
+    const {data:owned,error:ownedError}=await cloudClient.from('recipe_notebooks').select('notebook').eq('user_id',user.id).maybeSingle();
+    if (ownedError) throw ownedError;
+    if (owned) {
+      cloudRole='owner';
+      cloudOwnerId=user.id;
+      updateCloudButtons();
+      const cloudNotebook=stateFromNotebook(owned.notebook);
+      if (pendingLocalMerge) {
+        const merged=mergeNotebooks(cloudNotebook,initialLocalNotebook);
+        pendingLocalMerge=false;
+        if (!sameNotebook(merged,cloudNotebook)) {
+          applyNotebookState(merged);
+          ownerDirty=true;
+          localEditRevision++;
+          await pushOwnerNotebookToCloud();
+        } else applyNotebookState(cloudNotebook);
+      } else applyNotebookState(cloudNotebook);
+      startOwnerRealtime(user.id);
+      await Promise.all([refreshMembers(),refreshSuggestions()]);
+      setCloudStatus('Owner notebook loaded · Live sync is on.');
+      return;
+    }
+
+    const {data:membership,error:membershipError}=await cloudClient.from('notebook_members')
+      .select('notebook_owner,role').eq('member_id',user.id).limit(1).maybeSingle();
+    if (membershipError) throw membershipError;
+    if (membership) {
+      cloudRole='member';
+      cloudOwnerId=membership.notebook_owner;
+      updateCloudButtons();
+      const row=await fetchSharedNotebook(cloudOwnerId);
+      if (!row) throw new Error('The invited notebook could not be found.');
+      if (pendingLocalMerge || !sameNotebook(currentNotebook(),row.notebook)) storeLocalBackup(currentNotebook());
+      pendingLocalMerge=false;
+      applyNotebookState(row.notebook);
+      startOwnerRealtime(cloudOwnerId);
+      setCloudStatus('Invited member · Read-only recipes and experiment submissions are enabled. Live sync is on.');
+      return;
+    }
+
+    if (previousRole==='member') {
+      cloudRole='local';
+      cloudOwnerId=null;
+      pendingLocalMerge=false;
+      updateCloudButtons();
+      startMembershipDiscovery(user.id);
+      setCloudStatus('Notebook access was removed. The last shared copy remains saved on this device.');
+      return;
+    }
+    cloudRole='local';
+    cloudOwnerId=null;
+    updateCloudButtons();
+    startMembershipDiscovery(user.id);
+    setCloudStatus('Signed in · Waiting for a notebook invitation, or create your shared notebook.');
+  }
+  function storeLocalBackup(notebook) {
+    const saved=stateFromNotebook(notebook);
+    localStorage.setItem(LOCAL_BACKUP_KEY,JSON.stringify(saved));
+    $('localBackupRow').classList.remove('hidden');
+  }
+  async function createOwnerNotebook() {
+    if (!cloudUser || cloudRole!=='local') return;
+    cloudRole='owner';
+    cloudOwnerId=cloudUser.id;
+    updateCloudButtons();
+    try {
+      const {error}=await cloudClient.from('recipe_notebooks').upsert({
+        user_id:cloudUser.id,
+        notebook:currentNotebook(),
+        updated_at:new Date().toISOString()
+      },{onConflict:'user_id'});
+      if(error) throw error;
+      pendingLocalMerge=false;
+      ownerDirty=false;
+      startOwnerRealtime(cloudUser.id);
+      await Promise.all([refreshMembers(),refreshSuggestions()]);
+      setCloudStatus('Shared notebook created · Live sync is on.');
+    } catch(error) {
+      cloudRole='local';
+      cloudOwnerId=null;
+      updateCloudButtons();
+      setCloudStatus('Could not create notebook: '+(error.message||'unknown error'));
+    }
+  }
+  async function submitSuggestion(a,b,result) {
+    if (cloudRole!=='member' || !cloudUser || !cloudOwnerId) throw new Error('Sign in with an invited account first.');
+    if (a.length+b.length>MAX_PAIR_LENGTH) throw new Error('The combined ingredient-name length exceeds 50 characters.');
+    const {error}=await cloudClient.from('notebook_suggestions').insert({
+      notebook_id:cloudOwnerId,
+      user_id:cloudUser.id,
+      ingredient_a:a,
+      ingredient_b:b,
+      proposed_result:result,
+      status:'experiment'
+    });
+    if(error) throw error;
+  }
+  function handleSignedOut() {
+    clearRealtimeChannels();
+    cloudUser=null;
+    cloudOwnerId=null;
+    cloudRole='local';
+    ownerDirty=false;
+    updateCloudButtons();
+    setCloudStatus('Signed out · This device is using local storage.');
+  }
+  $('addMember').addEventListener('click',async()=>{
+    if(cloudRole!=='owner'||!cloudUser)return;
+    const memberId=$('inviteMemberId').value.trim();
+    if(!memberId){setCloudStatus('Enter your friend’s account ID.');return;}
+    if(memberId===cloudUser.id){setCloudStatus('You already own this notebook.');return;}
+    const {error}=await cloudClient.from('notebook_members').insert({
+      notebook_owner:cloudUser.id,
+      member_id:memberId,
+      role:'suggestor'
+    });
+    if(error){setCloudStatus(error.code==='23505'?'That friend is already invited.':'Invite failed: '+error.message);return;}
+    $('inviteMemberId').value='';
+    await refreshMembers();
+    setCloudStatus('Friend invited as a suggestor.');
+  });
+  $('copyAccountId').addEventListener('click',()=>{if(cloudUser)copyText(cloudUser.id);});
+  $('downloadLocalBackup').addEventListener('click',()=>{
+    const raw=localStorage.getItem(LOCAL_BACKUP_KEY);if(!raw)return;
+    try{
+      const saved=JSON.parse(raw);
+      const backup={format:'Element Merge Lab backup',version:1,exportedAt:new Date().toISOString(),recipes:saved.recipes,inventory:saved.inventory,nextId:saved.nextId};
+      const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+      const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='element-merge-lab-local-backup.json';a.click();URL.revokeObjectURL(url);
+    }catch(error){setCloudStatus('Could not read the local backup.');}
+  });
+  $('cloudCreateNotebook').addEventListener('click',()=>createOwnerNotebook());
+  $('cloudSignUp').addEventListener('click',async()=>{
+    if(!cloudClient){setCloudStatus('Cloud client is still loading. Refresh and try again.');return;}
+    const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value;
+    if(!email||password.length<8){setCloudStatus('Enter your email and a password with at least 8 characters.');return;}
+    setCloudStatus('Creating your account…');
+    const {data,error}=await cloudClient.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+window.location.pathname}});
+    if(error){setCloudStatus('Account creation failed: '+error.message);return;}
+    if(data.session)await queueCloudSession(data.session);
+    else setCloudStatus('Account created. Confirm the email link, return here, then sign in.');
+  });
+  $('cloudSignIn').addEventListener('click',async()=>{
+    if(!cloudClient){setCloudStatus('Cloud client is still loading. Refresh and try again.');return;}
+    const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value;
+    if(!email||!password){setCloudStatus('Enter your email and password.');return;}
+    setCloudStatus('Signing in…');
+    const {data,error}=await cloudClient.auth.signInWithPassword({email,password});
+    if(error){setCloudStatus('Sign-in failed: '+error.message);return;}
+    await queueCloudSession(data.session);
+  });
+  $('cloudSync').addEventListener('click',async()=>{
+    try{await pushOwnerNotebookToCloud();setCloudStatus('Cloud sync complete · Live updates remain on.');}
+    catch(error){setCloudStatus('Sync failed: '+(error.message||'unknown error'));}
+  });
+  $('cloudSignOut').addEventListener('click',async()=>{
+    if(!cloudClient)return;
+    const {error}=await cloudClient.auth.signOut();
+    if(error){setCloudStatus('Sign-out failed: '+error.message);return;}
+    handleSignedOut();
+  });
+  const persistLocal=persist;
+  persist=function(){
+    persistLocal();
+    if(cloudRole==='owner'&&cloudClient&&!loadingCloud){
+      ownerDirty=true;
+      localEditRevision++;
+      scheduleOwnerSave();
+    }
+  };
   async function initCloudSync() {
     try {
-      if (!window.supabase || !window.supabase.createClient) {
+      if(!window.supabase||!window.supabase.createClient){
         setCloudStatus('Supabase client could not load. Check the internet connection and refresh.');
         return;
       }
-      cloudClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-      const { data, error } = await cloudClient.auth.getSession();
-      if (error) throw error;
-      cloudUser = data.session ? data.session.user : null;
-      updateCloudButtons();
-      if (cloudUser) await loadNotebookFromCloud();
-      else setCloudStatus('Not signed in · Local recipes remain on this device.');
-      cloudClient.auth.onAuthStateChange((_event, session) => {
-        cloudUser = session ? session.user : null;
-        updateCloudButtons();
-        if (!cloudUser) setCloudStatus('Signed out · Local recipes remain on this device.');
+      cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+      cloudClient.auth.onAuthStateChange((event,session)=>{
+        if(event==='SIGNED_OUT'){handleSignedOut();return;}
+        if(session)setTimeout(()=>queueCloudSession(session),0);
       });
-    } catch (error) {
-      setCloudStatus('Cloud setup error: ' + (error.message || 'unknown error'));
+      const {data,error}=await cloudClient.auth.getSession();
+      if(error)throw error;
+      if(data.session)await queueCloudSession(data.session);
+      else {updateCloudButtons();setCloudStatus('Not signed in · This device is using local storage.');}
+    } catch(error) {
+      setCloudStatus('Cloud setup error: '+(error.message||'unknown error'));
     }
   }
-  $('cloudSignUp').addEventListener('click', async () => {
-    if (!cloudClient) { setCloudStatus('Cloud client is still loading. Refresh and try again.'); return; }
-    const email = $('cloudEmail').value.trim();
-    const password = $('cloudPassword').value;
-    if (!email || password.length < 8) { setCloudStatus('Enter your email and a password with at least 8 characters.'); return; }
-    setCloudStatus('Creating your account…');
-    const { data, error } = await cloudClient.auth.signUp({
-      email, password,
-      options: { emailRedirectTo: window.location.origin + window.location.pathname }
-    });
-    if (error) { setCloudStatus('Account creation failed: ' + error.message); return; }
-    if (data.session) {
-      cloudUser = data.user; updateCloudButtons();
-      try { await loadNotebookFromCloud(); } catch (e) { setCloudStatus('Cloud sync error: ' + e.message); }
-    } else {
-      setCloudStatus('Account created. Confirm the email link, return to this website, then sign in.');
-    }
-  });
-  $('cloudSignIn').addEventListener('click', async () => {
-    if (!cloudClient) { setCloudStatus('Cloud client is still loading. Refresh and try again.'); return; }
-    const email = $('cloudEmail').value.trim();
-    const password = $('cloudPassword').value;
-    if (!email || !password) { setCloudStatus('Enter your email and password.'); return; }
-    setCloudStatus('Signing in…');
-    const { data, error } = await cloudClient.auth.signInWithPassword({ email, password });
-    if (error) { setCloudStatus('Sign-in failed: ' + error.message); return; }
-    cloudUser = data.user; updateCloudButtons();
-    try { await loadNotebookFromCloud(); } catch (e) { setCloudStatus('Cloud sync error: ' + e.message); }
-  });
-  $('cloudSync').addEventListener('click', async () => {
-    try { await pushLocalNotebookToCloud(); }
-    catch (e) { setCloudStatus('Sync failed: ' + e.message); }
-  });
-  $('cloudSignOut').addEventListener('click', async () => {
-    if (!cloudClient) return;
-    const { error } = await cloudClient.auth.signOut();
-    if (error) { setCloudStatus('Sign-out failed: ' + error.message); return; }
-    cloudUser = null; updateCloudButtons();
-    setCloudStatus('Signed out · Local recipes remain on this device.');
-  });
-  // Keep the original localStorage key. This is essential for preserving the notebook already on this phone.
-  const persistLocal = persist;
-  persist = function() {
-    persistLocal();
-    if (cloudUser && cloudClient) {
-      clearTimeout(cloudSaveTimer);
-      cloudSaveTimer = setTimeout(() => {
-        pushLocalNotebookToCloud().catch(e => setCloudStatus('Auto-sync failed: ' + e.message));
-      }, 1000);
-    }
-  };
   updateCloudButtons();
   initCloudSync();
-
   updateStats();renderRecipes();updateLength();
 })();
 </script>
