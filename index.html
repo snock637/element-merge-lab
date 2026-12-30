@@ -12,6 +12,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
 .panel{background:rgba(20,25,35,.94);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 12px 35px #0003}.panel h2{font-size:18px;margin:0 0 6px}.hint{font-size:13px;color:var(--muted);margin:0 0 14px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}label{font-size:13px;color:var(--muted)}input,textarea,select{width:100%;border:1px solid var(--line);background:#0d121b;color:var(--text);padding:10px 11px;border-radius:9px;font:inherit;outline:none}input:focus,textarea:focus,select:focus{border-color:var(--accent)}textarea{min-height:112px;resize:vertical}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{max-width:100%}.check{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}.check input{width:auto}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.stat{background:#0d121b;border:1px solid var(--line);border-radius:12px;padding:12px}.stat b{font-size:22px;display:block}.stat span{font-size:12px;color:var(--muted)}
 .tablewrap{overflow:auto;border:1px solid var(--line);border-radius:11px}table{border-collapse:collapse;width:100%;min-width:690px}th,td{text-align:left;padding:10px 11px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#101722;color:var(--muted);font-size:12px;position:sticky;top:0}td{font-size:13px}tr:last-child td{border-bottom:0}.element{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.status{font-size:11px;border-radius:999px;padding:3px 8px;border:1px solid var(--line);color:var(--good)}.status.test{color:var(--warn)}.empty{color:var(--muted);text-align:center;padding:22px}.candidate{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.candidate:last-child{border-bottom:0}.small{font-size:12px;color:var(--muted)}.hidden{display:none!important}.note{border-left:3px solid var(--accent);padding:8px 12px;background:#101a28;color:var(--muted);font-size:13px;margin-top:12px}.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#24364b;border:1px solid #49698b;border-radius:10px;padding:10px 15px;box-shadow:0 8px 30px #0008;display:none;z-index:5}
 @media(max-width:680px){.top{display:block}.pill{display:inline-block;margin-top:10px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.title{font-size:26px}}
+.autocomplete{position:relative}.autocomplete-list{position:absolute;z-index:20;top:calc(100% + 4px);left:0;right:0;max-height:250px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 28px #0008}.autocomplete-option{display:block;width:100%;padding:9px 11px;border:0;border-radius:0;background:transparent;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}.autocomplete-option:hover,.autocomplete-option:focus{background:var(--panel2);outline:none}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -52,8 +53,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   <nav class="tabs" aria-label="Sections">
     <button class="tab active" data-tab="recipes">Recipe book</button>
     <button class="tab" data-tab="unverified">Unverified Merges</button>
-    <button class="tab hidden" id="bulkTab" data-tab="add">Add a merge</button>
-    <button class="tab hidden" id="suggestionTab" data-tab="suggestion">Suggest a merge</button>
+    <button class="tab" id="bulkTab" data-tab="add">Merge batch</button>
     <button class="tab" data-tab="candidates">Candidate generator</button>
     <button class="tab" data-tab="shortest">Shortest path</button>
   </nav>
@@ -82,136 +82,11 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
 
   <section id="add" class="view hidden">
     <div class="panel">
-      <h2>Add a merge</h2>
-      <form id="recipeForm" class="grid">
-        <div class="field"><label for="ingredientA">Ingredient A</label><input id="ingredientA" autocomplete="off" required></div>
-        <div class="field"><label for="ingredientB">Ingredient B</label><input id="ingredientB" autocomplete="off" required></div>
-        <div class="field full"><label for="mergeResult">Result</label><input id="mergeResult" autocomplete="off" required></div>
-        <div class="field"><label for="lengthPreview">Ingredient character count</label><input id="lengthPreview" readonly value="0 / 50"></div>
-        <div class="field full"><div class="row"><button class="primary" type="submit">Submit for verification</button><button type="button" id="clearRecipe">Clear fields</button></div></div>
-      </form>
-    </div>
-    <div class="panel">
       <h2>Paste many merges at once</h2>
-      <div class="field"><label for="bulkRecipes">Recipe batch</label><textarea id="bulkRecipes" spellcheck="false" style="min-height:260px">Eight Hundred + Cybertronian War = The Great War
-Coney Island + Four Hundred = Cyclone
-Eight Hundred + Hotdog Stand = Coney Island
-Four Hundred + Space Emergency Kit = Star
-Firestorm + Demon Slayer = Rengoku
-Blood Red Sea + Demon Slayer Bloom = Crimson Tide
-Blazing + Mammoth Dragon = Firestorm
-Supernova Remnant + Floral h = Planetary Nebula
-SNR 1987A + Sand Bunny = Supernova Remnant
-Supernova Remnant + Shadow Lava = SNR 1987A
-Nitro Cold Brew + Porky Pig = Looney Tunes
-Nitro Cold Brew + Surfing Buddha = Alchemy
-Coffee Shop + Rainbow Snowcone = Snoffee
-Cafe + Alola Electric Pokémon = Pikachu
-Dino Bite + Dino Bite = Dino Bite
-Undead Fruit + Railway Restaurant = Zombie Apple
-Dark Arts Cuisine + Kaiju Slam = Blackout
-MCU + Charity = Philanthropy
-SQL Injection Attack + Power of Spacetime = Exploit
-Steamophobia + GIANT HOTDOG = Vaporphobia
-Hellmas Tree + Fire Beast = Blaze
-Hot Tomb + Lava Letter = Lava Letter
-Watermelon + Spiritual Discipline = Fasting
-Watermelon + Taboo = Tabuwa
-Rock n Roll + Rock n Roll = Rock N Roll
-Penguin Bat + Fire Tornado = Pyropenguinado
-Dinosaur Extinction + Toxic Award = Killer
-Suspense + Ceramic Pepe = Pepega
-Ancient Warning + JavaLava Seal = Lava
-Godzilla Statue + Scalar Product = Nuclear Energy
-Monster Figure + Trap = Trap Monster
-Apple of Discord + Fish Notification = Apple Notification
-Phonograph + Crypto Winter = CryptoPhono
-Pyrophone + Dating = Matchmaking
-Pyrophone + Chat Memory = Phonograph
-Iota Carotene + Iota Carotene = Iota Carotene
-Lava Horse + March 14th = Pi Day
-Medical Condition + Limnic Eruption = Eruption
-Twilight Saga + Lava Sale = Lava Twilight
-Witching Hour + Jellyfire = Noctilucent
-Spock Horn + Freddy Krueger = Vulcan Voorhees
-Lava Car + Stepchild = Tuff
-Lava Horse + Taclava Eggs = Lavahorse
-Blood of the Pharaohs + Hibiscus = Karkade
-Blood of the Pharaohs + Haunted Photos = Spirit Photography
-Bloody Omelette + Giga Impact = Explosion
-Giga Impact + Yokai Blast = Dragon Pulse
-Pyrokinetic + Bloody Omelette = Pyrokinesis
-Zombie Physics + Inferno Stew = Thermodynamics
-Magma Mech + Hellfire Tattoo = Pyrokinetic
-Danish Krone + Giga Impact = DKI
-Calavera + Rex Tune = Calaveras Rex
-RAGE + Hell Train = Inferno
-RAGE + Steamophobia = Pyrophobia
-Ice Resurfacer + Calavera = Zamboni
-Magma Ranger + Checkmate Z = Blaze
-Infernal Beast + Thromboembolic Chain Reaction = Thromboflame
-Flame of the King + Demonic Tattoo = Hellfire Tattoo
-Checkmate Sushi + Sum Result = Check
-Flame Pickaxe + Royal Emergency = Flame of the King
-Wishful Thinking + Geyser Kraken = Mythical
-Calico Jack + Royal Emergency = Mayday
-Cryoburn + Firebrand = Firebrand
-Cryoburn + Blood and Thunder = Pyrokinetic
-Alchemist's Suitcase + Calico Jack = Pirate's Treasure
-Alchemist's Suitcase + MerNebula = Alchemy
-Singe + Yellow Journalism in Space = Yellow Singe
-Banquet Snake + Tragic Titan = Scorpio
-Postcard + Yang-Mills Egg Rave = Yang-Mills Egg Rave Postcard
-Spock Skunk Mythical + Flame Arrow = Flame Arrow
-Railway Restaurant + Blood Harmony = Dining Car
-Space Ninja Farmer + Fatality = Killer Crop
-Fire Z + Ragequit = Pyroquit
-Red Sea Atlas + JavaLava Seal = Volcanic Sea Map
-Leo Sashimi Weirdo + Zombie Calculus = Brain
-Pyrotherapy + Knight's Heat = Heat
-Pepperjack + PlayStation 5 = Cheese
-Crème Anglaise + Ice Cream N = Custard
-Newton's Law of Motion + Mechanical Undead = Zombie Physics
-Inferno Shuffle + Child = Inferno Shuffle
-Heat Wave + Child = Heatstroke
-Dante's Inferno + Shuffle = Inferno Shuffle
-Kaiju Inferno + Chick = Phoenix
-Gravity + Ghost Pepper = Ghost Pepper
-Lava Farmer + Shuffle = Pyroclast
-Space Baloney + Newton's Law of Motion = Gravity
-Anemia + Freddy Krueger = Nightmare Anemia
-Jägerbomb + Lava Statue = Lava Bomb
-Jägerbomb + Alien Candy = Jägerbombs from Outer Space
-Fatality + Dark Ink Desert = Death Valley
-Flower Bomb + Infernal Gold = Pyroblast
-Cursed Tableware + Necrospore = Blood
-Tension Headache + Filipino Child = Stress
-Phoenix + Liberty Enigma = Phoenix Enigma
-Jersey Devil + Oven Mitt = Hellfire
-Flower of Fire + Simulated Reality = Phoenix
-Flower of Fire + Tears of Fire = Lava
-Baptism By Fire + Nuclear Waste = Nuclear Baptism
-Baptism By Fire + Ember Shower = Scorched Deluge
-Cut + Charizard Champion = Giga Impact</textarea></div>
-      <div class="row" style="margin-top:10px"><button class="primary" type="button" id="bulkSave">Add to Unverified</button><button type="button" id="bulkClear">Clear batch</button><span class="small" id="bulkSummary"></span></div>
+      <div class="field"><label for="bulkRecipes">Recipe batch</label><textarea id="bulkRecipes" spellcheck="false" style="min-height:260px"></textarea></div>
+      <div class="row" style="margin-top:10px"><button class="primary hidden" type="button" id="bulkVerify">Add to Verified</button><button class="primary hidden" type="button" id="bulkUnverified">Add to Unverified</button><button type="button" id="bulkClear">Clear batch</button><span class="small" id="bulkSummary"></span></div>
     </div>
 
-  </section>
-
-  <section id="suggestion" class="view hidden">
-    <div class="panel">
-      <h2>Suggest a merge</h2>
-      <form id="suggestionForm" class="grid">
-        <div class="field"><label for="suggestionA">Ingredient A</label><input id="suggestionA" autocomplete="off" required placeholder="Exact ingredient name"></div>
-        <div class="field"><label for="suggestionB">Ingredient B</label><input id="suggestionB" autocomplete="off" required placeholder="Exact ingredient name"></div>
-        <div class="field full"><label for="suggestionResult">Proposed result</label><input id="suggestionResult" autocomplete="off" required placeholder="Exact result name"></div>
-        <div class="field full">
-          <label for="suggestionLength">Ingredient character count</label>
-          <input id="suggestionLength" readonly value="0 / 50">
-        </div>
-        <div class="field full"><button class="primary" type="submit">Submit for verification</button></div>
-      </form>
-    </div>
   </section>
 
   <section id="unverified" class="view hidden">
@@ -227,6 +102,7 @@ Cut + Charizard Champion = Giga Impact</textarea></div>
       <h2>Candidate-pair generator</h2>
       <div class="row"><button class="primary" id="generatePairs">Generate untested pairs</button></div>
       <div id="candidateList" style="margin-top:12px"></div>
+      <div class="row" id="candidatePager" style="margin-top:10px" hidden><span id="candidatePageStatus" class="small"></span><button type="button" id="candidatePrev">Previous</button><button type="button" id="candidateNext">Next 100</button></div>
     </div>
   </section>
 
@@ -235,7 +111,10 @@ Cut + Charizard Champion = Giga Impact</textarea></div>
       <h2>Shortest recipe path</h2>
       <div class="field">
         <label for="pathTarget">Target element</label>
-        <input id="pathTarget" autocomplete="off" placeholder="e.g. Mercury">
+        <div id="targetAutocomplete" class="autocomplete">
+          <input id="pathTarget" autocomplete="off" placeholder="Target" role="combobox" aria-autocomplete="list" aria-controls="pathTargetSuggestions" aria-expanded="false">
+          <div id="pathTargetSuggestions" class="autocomplete-list hidden" role="listbox"></div>
+        </div>
       </div>
       <div class="row" style="margin-top:10px">
         <button class="primary" id="findPath">Find shortest paths</button>
@@ -307,7 +186,7 @@ Cut + Charizard Champion = Giga Impact</textarea></div>
     ["'Space",'JJ','Vacuum','confirmed']
   ];
   let state = loadState();
-  let generated = [];
+  let candidateRun = null;
   let pendingSuggestionRows = [];
   const $ = id => document.getElementById(id);
   function freshState(){ return {recipes: starterRecipes.map((r,i)=>({id:i+1,a:r[0],b:r[1],result:r[2],status:r[3],createdAt:new Date().toISOString()})), unverified:[], nextId:starterRecipes.length+1}; }
@@ -316,22 +195,6 @@ Cut + Charizard Champion = Giga Impact</textarea></div>
   function exactPairKey(a,b){ return a < b ? JSON.stringify([a,b]) : JSON.stringify([b,a]); }
   function mergeSubmissionKey(a,b,result){return exactPairKey(a,b);}
   function makeUnverifiedId(){return 'local-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
-  function hasDuplicateSubmission(a,b,result){
-    const signature=mergeSubmissionKey(a,b,result);
-    return [...state.recipes,...state.unverified,...pendingSuggestionRows].some(item=>{
-      const itemA=item.a!==undefined?item.a:item.ingredient_a;
-      const itemB=item.b!==undefined?item.b:item.ingredient_b;
-      const itemResult=item.result!==undefined?item.result:item.proposed_result;
-      return typeof itemA==='string'&&typeof itemB==='string'&&typeof itemResult==='string'&&mergeSubmissionKey(itemA,itemB,itemResult)===signature;
-    });
-  }
-  function addUnverifiedMerge(a,b,result){
-    if(cloudRole==='member')return {ok:false,duplicate:false};
-    if(hasDuplicateSubmission(a,b,result))return {ok:false,duplicate:true};
-    state.unverified.push({id:makeUnverifiedId(),a,b,result,createdAt:new Date().toISOString()});
-    persist();renderUnverified();
-    return {ok:true,duplicate:false};
-  }
   function htmlEscape(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.timer); toast.timer=setTimeout(()=>t.style.display='none',2200); }
   function compareCodePointText(a,b){
@@ -367,6 +230,20 @@ Cut + Charizard Champion = Giga Impact</textarea></div>
   function recipeCharacterCount(value){
     if(!recipeGraphemeSegmenter)return Array.from(value).length;
     let count=0;for(const _ of recipeGraphemeSegmenter.segment(value))count++;return count;
+  }
+  function getTargetSuggestions(query,recipes){
+    if(query.length===0)return [];
+    const lowerQuery=query.toLowerCase();
+    const names=[...new Set(recipes.flatMap(recipe=>[recipe.a,recipe.b,recipe.result]).filter(name=>typeof name==='string'&&name.length>0))];
+    return names.filter(name=>name.toLowerCase().includes(lowerQuery)).sort((left,right)=>{
+      const leftIndex=left.toLowerCase().indexOf(lowerQuery),rightIndex=right.toLowerCase().indexOf(lowerQuery);
+      if(left===query)return right===query?0:-1;if(right===query)return 1;
+      if(leftIndex!==rightIndex)return leftIndex-rightIndex;
+      const leftLength=recipeCharacterCount(left)-recipeCharacterCount(query),rightLength=recipeCharacterCount(right)-recipeCharacterCount(query);
+      if(leftLength!==rightLength)return leftLength-rightLength;
+      const leftCase=left.startsWith(query)?0:1,rightCase=right.startsWith(query)?0:1;
+      return leftCase-rightCase||compareCaseInsensitiveText(left,right);
+    }).slice(0,8);
   }
   function recipeCombinedNameLength(recipe){return recipeCharacterCount(recipe.a)+recipeCharacterCount(recipe.b)+recipeCharacterCount(recipe.result);}
   function recipeHasSpecialName(recipe){return ![recipe.a,recipe.b,recipe.result].every(isOrdinarySortName);}
@@ -406,61 +283,117 @@ Cut + Charizard Champion = Giga Impact</textarea></div>
     }));
   }
   $('recipeSearch').addEventListener('input',renderRecipes);$('caseSearch').addEventListener('change',renderRecipes);$('statusFilter').addEventListener('change',renderRecipes);$('recipeSort').addEventListener('change',renderRecipes);
-  function updateSuggestionLength(){
-    const a=$('suggestionA').value,b=$('suggestionB').value,n=a.length+b.length;
-    $('suggestionLength').value=String(n)+' / '+MAX_PAIR_LENGTH;
-    $('suggestionLength').style.borderColor=n>MAX_PAIR_LENGTH?'var(--bad)':'var(--line)';
+  function parseMergeBatch(){
+    const entries=[];let invalid=0,tooLong=0;
+    for(const line of $('bulkRecipes').value.split(/\r?\n/)){
+      if(line.length===0)continue;
+      const match=line.match(/^(.+?) \+ (.+?) = (.*)$/);
+      if(!match){invalid++;continue;}
+      const [,a,b,result]=match;
+      if(result.length===0){invalid++;continue;}
+      if(a.length+b.length>MAX_PAIR_LENGTH){tooLong++;continue;}
+      entries.push({a,b,result});
+    }
+    return {entries,invalid,tooLong};
   }
-  ['suggestionA','suggestionB'].forEach(id=>$(id).addEventListener('input',updateSuggestionLength));
-  $('suggestionForm').addEventListener('submit',async e=>{
-    e.preventDefault();
-    if(cloudRole!=='member'){setCloudStatus('Sign in with an invited account to send a suggestion.');return;}
-    const a=$('suggestionA').value,b=$('suggestionB').value,result=$('suggestionResult').value;
-    if(a.length+b.length>MAX_PAIR_LENGTH){toast('Pair exceeds 50 characters');return;}
+  function knownMergePairs(){
+    const rows=[...state.recipes,...state.unverified,...pendingSuggestionRows];
+    return new Set(rows.filter(row=>typeof (row.a||row.ingredient_a)==='string'&&typeof (row.b||row.ingredient_b)==='string')
+      .map(row=>mergeSubmissionKey(row.a||row.ingredient_a,row.b||row.ingredient_b,'')));
+  }
+  function classifyBatch(parsed,known){
+    let duplicates=0;const entries=[];
+    for(const entry of parsed.entries){
+      const key=mergeSubmissionKey(entry.a,entry.b,'');
+      if(known.has(key)){duplicates++;continue;}
+      known.add(key);entries.push(entry);
+    }
+    return {entries,duplicates};
+  }
+  async function addBatchToVerified(){
+    if(cloudRole!=='owner'){toast('Only the notebook owner can add to Verified');return;}
     try{
-      await submitSuggestion(a,b,result);
-      e.target.reset();
-      updateSuggestionLength();
-      setCloudStatus('Merge sent to Unverified Merges.');
-      toast('Merge sent for verification');
-    }catch(error){setCloudStatus('Suggestion failed: '+(error.message||'unknown error'));}
-  });
-  function updateMergeLength(){const n=$('ingredientA').value.length+$('ingredientB').value.length;$('lengthPreview').value=String(n)+' / '+MAX_PAIR_LENGTH;$('lengthPreview').style.borderColor=n>MAX_PAIR_LENGTH?'var(--bad)':'var(--line)';}
-  ['ingredientA','ingredientB'].forEach(id=>$(id).addEventListener('input',updateMergeLength));
-  $('recipeForm').addEventListener('submit',event=>{
-    event.preventDefault();
-    const a=$('ingredientA').value,b=$('ingredientB').value,result=$('mergeResult').value;
-    if(a.length+b.length>MAX_PAIR_LENGTH){toast('Pair exceeds 50 characters');return;}
-    const added=addUnverifiedMerge(a,b,result);
-    if(!added.ok){toast(added.duplicate?'That merge is already submitted or saved':'Only the notebook owner can add merges');return;}
-    event.target.reset();updateMergeLength();showTab('unverified');toast('Merge sent for verification');
-  });
-  $('clearRecipe').addEventListener('click',()=>{$('recipeForm').reset();updateMergeLength();});
-  $('bulkSave').addEventListener('click',()=>{if(cloudRole==='member'){toast('Only the notebook owner can add merges');return;}
-    const lines=$('bulkRecipes').value.split(/\r?\n/); let added=0,duplicates=0,tooLong=0,invalid=[];
-    const seen=new Set([...state.recipes,...state.unverified,...pendingSuggestionRows].map(r=>mergeSubmissionKey(r.a||r.ingredient_a,r.b||r.ingredient_b,r.result||r.proposed_result)));
-    for(let i=0;i<lines.length;i++){
-      const line=lines[i];if(line.length===0)continue;const m=line.match(/^(.+?) \+ (.+?) = (.*)$/);if(!m){invalid.push(i+1);continue;}
-      const a=m[1],b=m[2],result=m[3];if(a.length+b.length>MAX_PAIR_LENGTH){tooLong++;continue;}
-      const key=mergeSubmissionKey(a,b,result);if(seen.has(key)){duplicates++;continue;}seen.add(key);
-      state.unverified.push({id:makeUnverifiedId(),a,b,result,createdAt:new Date().toISOString()});added++;
-    }
-    if(added){persist();renderUnverified();}
-    $('bulkSummary').textContent=`Added ${added} to Unverified; ${duplicates} duplicates; ${tooLong} over 50 chars; ${invalid.length} invalid lines.`;
-    toast(`Added ${added} to Unverified`);
-  });
+      await refreshUnverified();
+      const parsed=parseMergeBatch(),result=classifyBatch(parsed,knownMergePairs());
+      for(const merge of result.entries)state.recipes.push({id:state.nextId++,...merge,status:'confirmed',createdAt:new Date().toISOString()});
+      if(result.entries.length){persist();renderRecipes();renderUnverified();}
+      $('bulkSummary').textContent=`Verified ${result.entries.length}; ${result.duplicates} duplicates; ${parsed.tooLong} over 50 chars; ${parsed.invalid} invalid.`;
+      toast(`Added ${result.entries.length} to Verified`);
+    }catch(error){setCloudStatus('Batch failed: '+(error.message||'unknown error'));}
+  }
+  async function addBatchToUnverified(){
+    if(cloudRole!=='owner'&&cloudRole!=='member'){toast('Sign in as the notebook owner or an invited suggestor');return;}
+    try{
+      await refreshUnverified();
+      const parsed=parseMergeBatch(),result=classifyBatch(parsed,knownMergePairs());
+      if(cloudRole==='owner'){
+        for(const merge of result.entries)state.unverified.push({id:makeUnverifiedId(),...merge,createdAt:new Date().toISOString()});
+        if(result.entries.length){persist();renderUnverified();}
+      }else if(result.entries.length){
+        const rows=result.entries.map(merge=>({notebook_id:cloudOwnerId,user_id:cloudUser.id,ingredient_a:merge.a,ingredient_b:merge.b,proposed_result:merge.result,status:'experiment'}));
+        const {error}=await cloudClient.from('notebook_suggestions').insert(rows);
+        if(error)throw error;
+        await refreshUnverified();
+      }
+      $('bulkSummary').textContent=`Unverified ${result.entries.length}; ${result.duplicates} duplicates; ${parsed.tooLong} over 50 chars; ${parsed.invalid} invalid.`;
+      toast(`Added ${result.entries.length} to Unverified`);
+    }catch(error){setCloudStatus('Batch failed: '+(error.message||'unknown error'));}
+  }
+  $('bulkVerify').addEventListener('click',addBatchToVerified);
+  $('bulkUnverified').addEventListener('click',addBatchToUnverified);
   $('bulkClear').addEventListener('click',()=>{$('bulkRecipes').value='';$('bulkSummary').textContent='Batch cleared.';});
-  $('generatePairs').addEventListener('click',()=>{
-    const unverified=[...state.unverified,...pendingSuggestionRows.map(row=>({a:row.ingredient_a,b:row.ingredient_b,result:row.proposed_result}))];
-    const names=[...new Set([...state.recipes,...unverified].flatMap(recipe=>[recipe.a,recipe.b,recipe.result]).filter(name=>typeof name==='string'&&name.length>0))];
-    const tested=new Set([...state.recipes,...unverified].map(r=>exactPairKey(r.a,r.b)));generated=[];
-    outer: for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
-      const a=names[i],b=names[j];if(a.length+b.length>MAX_PAIR_LENGTH||tested.has(exactPairKey(a,b)))continue;
-      generated.push({a,b});
-      if(generated.length===500)break outer;
+  function* iterateUntestedPairs(names,tested){
+    for(let distance=1;distance<names.length;distance++)for(let i=0;i+distance<names.length;i++){
+      const a=names[i],b=names[i+distance];
+      if(a.length+b.length>MAX_PAIR_LENGTH||tested.has(exactPairKey(a,b)))continue;
+      yield {a,b};
     }
-    $('candidateList').innerHTML=generated.length?generated.map(p=>`<div class="candidate"><div><span class="element">${htmlEscape(p.a)}</span><span class="small"> + </span><span class="element">${htmlEscape(p.b)}</span></div></div>`).join(''):'<div class="empty">No untested pairs.</div>';
+  }
+  function candidateRowsForGeneration(){
+    const remoteUnverified=pendingSuggestionRows.map(row=>({a:row.ingredient_a,b:row.ingredient_b,result:row.proposed_result}));
+    return [...state.recipes,...state.unverified,...remoteUnverified];
+  }
+  function renderCandidatePage(index){
+    if(!candidateRun)return;
+    while(candidateRun.pages.length<=index&&!candidateRun.exhausted){
+      const page=[];
+      while(page.length<100){
+        const next=candidateRun.buffered||candidateRun.iterator.next();
+        candidateRun.buffered=null;
+        if(next.done){candidateRun.exhausted=true;break;}
+        page.push(next.value);
+      }
+      if(page.length===100&&!candidateRun.exhausted){
+        const lookahead=candidateRun.iterator.next();
+        if(lookahead.done)candidateRun.exhausted=true;
+        else candidateRun.buffered=lookahead;
+      }
+      if(page.length)candidateRun.pages.push(page);
+      if(page.length<100)candidateRun.exhausted=true;
+    }
+    if(index>=candidateRun.pages.length){
+      $('candidateNext').disabled=true;
+      if(index===0){$('candidateList').innerHTML='<div class="empty">No untested pairs.</div>';$('candidatePager').hidden=true;}
+      return;
+    }
+    candidateRun.page=index;
+    const page=candidateRun.pages[index];
+    $('candidateList').innerHTML=page.map(p=>`<div class="candidate"><div><span class="element">${htmlEscape(p.a)}</span><span class="small"> + </span><span class="element">${htmlEscape(p.b)}</span></div></div>`).join('')||'<div class="empty">No untested pairs.</div>';
+    $('candidatePager').hidden=false;
+    $('candidatePageStatus').textContent=`Page ${index+1} · ${page.length} pairs`;
+    $('candidatePrev').disabled=index===0;
+    $('candidateNext').disabled=candidateRun.exhausted&&index===candidateRun.pages.length-1;
+  }
+  $('generatePairs').addEventListener('click',()=>{
+    const rows=candidateRowsForGeneration();
+    const names=[...new Set(rows.flatMap(recipe=>[recipe.a,recipe.b,recipe.result]).filter(name=>typeof name==='string'&&name.length>0))];
+    const tested=new Set(rows.filter(recipe=>typeof recipe.a==='string'&&typeof recipe.b==='string').map(recipe=>exactPairKey(recipe.a,recipe.b)));
+    candidateRun={iterator:iterateUntestedPairs(names,tested),pages:[],page:0,buffered:null,exhausted:false};
+    renderCandidatePage(0);
+    if(names.length<2)$('candidateList').innerHTML='<div class="empty">Not enough distinct elements.</div>';
   });
+  $('candidatePrev').addEventListener('click',()=>renderCandidatePage(candidateRun.page-1));
+  $('candidateNext').addEventListener('click',()=>renderCandidatePage(candidateRun.page+1));
 
   function findShortestPlan(target, starters, recipes) {
     const base = new Set(starters);
@@ -504,8 +437,44 @@ Cut + Charizard Champion = Giga Impact</textarea></div>
     if (!build(target)) return null;
     return { steps, alreadyOwned: false };
   }
+  function hideTargetSuggestions(){
+    $('pathTargetSuggestions').classList.add('hidden');
+    $('pathTarget').setAttribute('aria-expanded','false');
+  }
+  function renderTargetSuggestions(){
+    const query=$('pathTarget').value;
+    if(query.length===0){hideTargetSuggestions();return;}
+    const matches=getTargetSuggestions(query,state.recipes);
+    if(matches.length===0){hideTargetSuggestions();return;}
+    $('pathTargetSuggestions').innerHTML=matches.map(name=>`<button type="button" class="autocomplete-option" role="option" data-target-name="${htmlEscape(name)}">${htmlEscape(name)}</button>`).join('');
+    $('pathTargetSuggestions').classList.remove('hidden');
+    $('pathTarget').setAttribute('aria-expanded','true');
+  }
+  $('pathTarget').addEventListener('input',renderTargetSuggestions);
+  $('pathTarget').addEventListener('keydown',event=>{
+    if(event.key==='Escape'){hideTargetSuggestions();return;}
+    if(event.key==='ArrowDown'&&!$('pathTargetSuggestions').classList.contains('hidden')){
+      const first=$('pathTargetSuggestions').querySelector('[data-target-name]');if(first)first.focus();
+    }
+  });
+  $('pathTarget').addEventListener('blur',()=>setTimeout(()=>{
+    if(!$('targetAutocomplete').contains(document.activeElement))hideTargetSuggestions();
+  },0));
+  $('pathTargetSuggestions').addEventListener('mousedown',event=>{
+    if(event.target.closest('[data-target-name]'))event.preventDefault();
+  });
+  $('pathTargetSuggestions').addEventListener('click',event=>{
+    const option=event.target.closest('[data-target-name]');if(!option)return;
+    $('pathTarget').value=option.dataset.targetName;
+    hideTargetSuggestions();
+    $('pathTarget').focus();
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(!$('targetAutocomplete').contains(event.target))hideTargetSuggestions();
+  });
   $('findPath').addEventListener('click', () => {
     const target = $('pathTarget').value;
+    hideTargetSuggestions();
     const starters = ['Water','Earth','Wind','Fire'];
     const verifiedRecipes=state.recipes.filter(recipe=>recipe.status==='confirmed').map(recipe=>({...recipe,unverified:false}));
     const experimentalRecipes=verifiedRecipes.slice();
@@ -634,10 +603,10 @@ Cut + Charizard Champion = Giga Impact</textarea></div>
     $('sharingControls').classList.add('hidden');
     $('accountIdentity').classList.toggle('hidden', !signedIn);
     $('accountUserId').textContent = signedIn ? cloudUser.id : '';
-    $('bulkTab').classList.toggle('hidden', cloudRole === 'member');
-    $('suggestionTab').classList.toggle('hidden', cloudRole !== 'member');
-    if (cloudRole === 'member' && document.querySelector('#add.view:not(.hidden)')) showTab('recipes');
-    if (cloudRole !== 'member' && document.querySelector('#suggestion.view:not(.hidden)')) showTab('recipes');
+    $('bulkTab').classList.toggle('hidden', cloudRole !== 'owner' && cloudRole !== 'member');
+    $('bulkVerify').classList.toggle('hidden', cloudRole !== 'owner');
+    $('bulkUnverified').classList.toggle('hidden', cloudRole !== 'owner' && cloudRole !== 'member');
+    if (cloudRole !== 'owner' && cloudRole !== 'member' && document.querySelector('#add.view:not(.hidden)')) showTab('recipes');
     renderRecipes();
     renderUnverified();
   }
@@ -712,11 +681,17 @@ Cut + Charizard Champion = Giga Impact</textarea></div>
   async function refreshUnverified() {
     pendingSuggestionRows=[];
     if(cloudClient&&cloudUser&&cloudOwnerId&&(cloudRole==='owner'||cloudRole==='member')){
-      const {data,error}=await cloudClient.from('notebook_suggestions')
-        .select('id,notebook_id,user_id,ingredient_a,ingredient_b,proposed_result,status')
-        .eq('notebook_id',cloudOwnerId).eq('status','experiment').order('id',{ascending:false});
-      if(error)throw error;
-      pendingSuggestionRows=data||[];
+      const allRows=[];let offset=0;
+      while(true){
+        const {data,error}=await cloudClient.from('notebook_suggestions')
+          .select('id,notebook_id,user_id,ingredient_a,ingredient_b,proposed_result,status')
+          .eq('notebook_id',cloudOwnerId).eq('status','experiment').order('id',{ascending:false}).range(offset,offset+999);
+        if(error)throw error;
+        const page=data||[];allRows.push(...page);
+        if(page.length<1000)break;
+        offset+=1000;
+      }
+      pendingSuggestionRows=allRows;
     }
     renderUnverified();
   }
@@ -885,30 +860,6 @@ Cut + Charizard Champion = Giga Impact</textarea></div>
       setCloudStatus('Could not create notebook: '+(error.message||'unknown error'));
     }
   }
-  async function submitSuggestion(a,b,result) {
-    if (cloudRole!=='member' || !cloudUser || !cloudOwnerId) throw new Error('Sign in with an invited account first.');
-    if (a.length+b.length>MAX_PAIR_LENGTH) throw new Error('The combined ingredient-name length exceeds 50 characters.');
-    const signature=mergeSubmissionKey(a,b,result);
-    const alreadyKnown=[...state.recipes,...state.unverified,...pendingSuggestionRows].some(item=>
-      mergeSubmissionKey(item.a||item.ingredient_a,item.b||item.ingredient_b,item.result||item.proposed_result)===signature
-    );
-    if(alreadyKnown)throw new Error('That merge is already in the Recipe Book or Unverified Merges.');
-    const {data:existing,error:readError}=await cloudClient.from('notebook_suggestions')
-      .select('ingredient_a,ingredient_b,proposed_result').eq('notebook_id',cloudOwnerId).eq('status','experiment');
-    if(readError)throw readError;
-    if((existing||[]).some(item=>mergeSubmissionKey(item.ingredient_a,item.ingredient_b,item.proposed_result)===signature))
-      throw new Error('That merge is already in Unverified Merges.');
-    const {error}=await cloudClient.from('notebook_suggestions').insert({
-      notebook_id:cloudOwnerId,
-      user_id:cloudUser.id,
-      ingredient_a:a,
-      ingredient_b:b,
-      proposed_result:result,
-      status:'experiment'
-    });
-    if(error) throw error;
-    refreshUnverified().catch(error=>setCloudStatus('Unverified refresh failed: '+(error.message||'unknown error')));
-  }
   function handleSignedOut() {
     clearRealtimeChannels();
     cloudUser=null;
@@ -1002,7 +953,7 @@ Cut + Charizard Champion = Giga Impact</textarea></div>
   }
   updateCloudButtons();
   initCloudSync();
-  updateStats();renderRecipes();renderUnverified();updateMergeLength();updateSuggestionLength();
+  updateStats();renderRecipes();renderUnverified();
 })();
 </script>
 </body>
