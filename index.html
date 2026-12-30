@@ -63,6 +63,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   </div>
   <nav class="tabs" aria-label="Sections">
     <button class="tab active" data-tab="recipes">Recipe book</button>
+    <button class="tab hidden" id="bulkTab" data-tab="add">Add a merge</button>
     <button class="tab hidden" id="suggestionTab" data-tab="suggestion">Suggest a merge</button>
     <button class="tab" data-tab="candidates">Candidate generator</button>
     <button class="tab" data-tab="inventory">Element inventory</button>
@@ -89,6 +90,116 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     </div>
   </section>
 
+  <section id="add" class="view hidden">
+    <div class="panel">
+      <h2>Paste many merges at once</h2>
+      <p class="hint">Paste one recipe per line in the format <span class="element">Ingredient A + Ingredient B = Result</span>. This keeps exact spelling, capitalization and punctuation. Lines that do not match are reported, not silently corrected.</p>
+      <div class="field"><label for="bulkRecipes">Recipe batch</label><textarea id="bulkRecipes" spellcheck="false" style="min-height:260px">Eight Hundred + Cybertronian War = The Great War
+Coney Island + Four Hundred = Cyclone
+Eight Hundred + Hotdog Stand = Coney Island
+Four Hundred + Space Emergency Kit = Star
+Firestorm + Demon Slayer = Rengoku
+Blood Red Sea + Demon Slayer Bloom = Crimson Tide
+Blazing + Mammoth Dragon = Firestorm
+Supernova Remnant + Floral h = Planetary Nebula
+SNR 1987A + Sand Bunny = Supernova Remnant
+Supernova Remnant + Shadow Lava = SNR 1987A
+Nitro Cold Brew + Porky Pig = Looney Tunes
+Nitro Cold Brew + Surfing Buddha = Alchemy
+Coffee Shop + Rainbow Snowcone = Snoffee
+Cafe + Alola Electric Pokémon = Pikachu
+Dino Bite + Dino Bite = Dino Bite
+Undead Fruit + Railway Restaurant = Zombie Apple
+Dark Arts Cuisine + Kaiju Slam = Blackout
+MCU + Charity = Philanthropy
+SQL Injection Attack + Power of Spacetime = Exploit
+Steamophobia + GIANT HOTDOG = Vaporphobia
+Hellmas Tree + Fire Beast = Blaze
+Hot Tomb + Lava Letter = Lava Letter
+Watermelon + Spiritual Discipline = Fasting
+Watermelon + Taboo = Tabuwa
+Rock n Roll + Rock n Roll = Rock N Roll
+Penguin Bat + Fire Tornado = Pyropenguinado
+Dinosaur Extinction + Toxic Award = Killer
+Suspense + Ceramic Pepe = Pepega
+Ancient Warning + JavaLava Seal = Lava
+Godzilla Statue + Scalar Product = Nuclear Energy
+Monster Figure + Trap = Trap Monster
+Apple of Discord + Fish Notification = Apple Notification
+Phonograph + Crypto Winter = CryptoPhono
+Pyrophone + Dating = Matchmaking
+Pyrophone + Chat Memory = Phonograph
+Iota Carotene + Iota Carotene = Iota Carotene
+Lava Horse + March 14th = Pi Day
+Medical Condition + Limnic Eruption = Eruption
+Twilight Saga + Lava Sale = Lava Twilight
+Witching Hour + Jellyfire = Noctilucent
+Spock Horn + Freddy Krueger = Vulcan Voorhees
+Lava Car + Stepchild = Tuff
+Lava Horse + Taclava Eggs = Lavahorse
+Blood of the Pharaohs + Hibiscus = Karkade
+Blood of the Pharaohs + Haunted Photos = Spirit Photography
+Bloody Omelette + Giga Impact = Explosion
+Giga Impact + Yokai Blast = Dragon Pulse
+Pyrokinetic + Bloody Omelette = Pyrokinesis
+Zombie Physics + Inferno Stew = Thermodynamics
+Magma Mech + Hellfire Tattoo = Pyrokinetic
+Danish Krone + Giga Impact = DKI
+Calavera + Rex Tune = Calaveras Rex
+RAGE + Hell Train = Inferno
+RAGE + Steamophobia = Pyrophobia
+Ice Resurfacer + Calavera = Zamboni
+Magma Ranger + Checkmate Z = Blaze
+Infernal Beast + Thromboembolic Chain Reaction = Thromboflame
+Flame of the King + Demonic Tattoo = Hellfire Tattoo
+Checkmate Sushi + Sum Result = Check
+Flame Pickaxe + Royal Emergency = Flame of the King
+Wishful Thinking + Geyser Kraken = Mythical
+Calico Jack + Royal Emergency = Mayday
+Cryoburn + Firebrand = Firebrand
+Cryoburn + Blood and Thunder = Pyrokinetic
+Alchemist's Suitcase + Calico Jack = Pirate's Treasure
+Alchemist's Suitcase + MerNebula = Alchemy
+Singe + Yellow Journalism in Space = Yellow Singe
+Banquet Snake + Tragic Titan = Scorpio
+Postcard + Yang-Mills Egg Rave = Yang-Mills Egg Rave Postcard
+Spock Skunk Mythical + Flame Arrow = Flame Arrow
+Railway Restaurant + Blood Harmony = Dining Car
+Space Ninja Farmer + Fatality = Killer Crop
+Fire Z + Ragequit = Pyroquit
+Red Sea Atlas + JavaLava Seal = Volcanic Sea Map
+Leo Sashimi Weirdo + Zombie Calculus = Brain
+Pyrotherapy + Knight's Heat = Heat
+Pepperjack + PlayStation 5 = Cheese
+Crème Anglaise + Ice Cream N = Custard
+Newton's Law of Motion + Mechanical Undead = Zombie Physics
+Inferno Shuffle + Child = Inferno Shuffle
+Heat Wave + Child = Heatstroke
+Dante's Inferno + Shuffle = Inferno Shuffle
+Kaiju Inferno + Chick = Phoenix
+Gravity + Ghost Pepper = Ghost Pepper
+Lava Farmer + Shuffle = Pyroclast
+Space Baloney + Newton's Law of Motion = Gravity
+Anemia + Freddy Krueger = Nightmare Anemia
+Jägerbomb + Lava Statue = Lava Bomb
+Jägerbomb + Alien Candy = Jägerbombs from Outer Space
+Fatality + Dark Ink Desert = Death Valley
+Flower Bomb + Infernal Gold = Pyroblast
+Cursed Tableware + Necrospore = Blood
+Tension Headache + Filipino Child = Stress
+Phoenix + Liberty Enigma = Phoenix Enigma
+Jersey Devil + Oven Mitt = Hellfire
+Flower of Fire + Simulated Reality = Phoenix
+Flower of Fire + Tears of Fire = Lava
+Baptism By Fire + Nuclear Waste = Nuclear Baptism
+Baptism By Fire + Ember Shower = Scorched Deluge
+Cut + Charizard Champion = Giga Impact</textarea></div>
+      <div class="row" style="margin-top:10px"><label class="check"><input type="checkbox" id="bulkAsExperiment"> Save these as experiments</label><button class="primary" type="button" id="bulkSave">Add all valid merges</button><button type="button" id="bulkClear">Clear batch</button><span class="small" id="bulkSummary"></span></div>
+      <div class="note">For confirmed merges, a new result replaces the previous confirmed result for that ingredient pair. Experiments are kept separately and never replace confirmed results. Ingredient order is treated as equivalent. The 50-character limit is checked for each pair.</div>
+    </div>
+
+  </section>
+
   <section id="suggestion" class="view hidden">
     <div class="panel">
       <h2>Suggest a merge</h2>
@@ -112,6 +223,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       <div class="field" style="margin-top:12px"><label for="candidateNames">Elements to combine (one exact name per line)</label><textarea id="candidateNames" spellcheck="false"></textarea></div>
       <div class="row" style="margin-top:10px"><button class="primary" id="generatePairs">Generate untested pairs</button><button id="copyPairs" disabled>Copy generated pairs</button><span class="small" id="candidateSummary"></span></div>
       <div id="candidateList" style="margin-top:12px"></div>
+      <div class="note">Pairs exceeding 50 combined characters are excluded. The tool does not guess results; use “Add a merge” after testing a pair in-game.</div>
     </div>
   </section>
 
@@ -267,6 +379,15 @@ Fire</textarea>
       toast('Suggestion sent to owner');
     }catch(error){setCloudStatus('Suggestion failed: '+(error.message||'unknown error'));}
   });
+  $('bulkSave').addEventListener('click',()=>{if(cloudRole==='member'){toast('Only the notebook owner can save shared recipes');return;}
+    const lines=$('bulkRecipes').value.split(/\r?\n/); let added=0,updated=0,duplicates=0,tooLong=0,invalid=[];
+    const status=$('bulkAsExperiment').checked?'experiment':'confirmed';
+    for(let i=0;i<lines.length;i++){const line=lines[i];if(line.length===0)continue;const m=line.match(/^(.+?) \+ (.+?) = (.*)$/);if(!m){invalid.push(i+1);continue;}const a=m[1],b=m[2],result=m[3];if(a.length+b.length>MAX_PAIR_LENGTH){tooLong++;continue;}const pair=exactPairKey(a,b);if(status==='confirmed'){const old=state.recipes.find(r=>r.status==='confirmed'&&exactPairKey(r.a,r.b)===pair);if(old){if(old.result===result){duplicates++;continue;}old.a=a;old.b=b;old.result=result;old.createdAt=new Date().toISOString();updated++;}else{state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});added++;}}else{const duplicate=state.recipes.some(r=>r.status==='experiment'&&exactPairKey(r.a,r.b)===pair&&r.result===result);if(duplicate){duplicates++;continue;}state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});added++;}[a,b,result].forEach(x=>{if(!state.inventory.includes(x))state.inventory.push(x)});}
+    persist();renderRecipes();$('inventoryNames').value=state.inventory.join('\n');$('candidateNames').value=state.inventory.join('\n');
+    $('bulkSummary').textContent=`Added ${added}; updated ${updated} confirmed results; skipped ${duplicates} duplicates; ${tooLong} over 50 chars; ${invalid.length} invalid lines${invalid.length?' (line '+invalid.slice(0,12).join(', ')+(invalid.length>12?', …':'')+')':''}.`;
+    toast(`Added ${added} merges`);
+  });
+  $('bulkClear').addEventListener('click',()=>{$('bulkRecipes').value='';$('bulkSummary').textContent='Batch cleared.';});
   $('inventoryNames').value=state.inventory.join('\n');
   $('saveInventory').addEventListener('click',()=>{const vals=$('inventoryNames').value.split('\n').filter(x=>x.length>0);state.inventory=[...new Set(vals)];persist();$('inventorySummary').textContent=`Saved ${state.inventory.length} exact element names.`;toast('Inventory saved');});
   $('loadInventoryFromRecipes').addEventListener('click',()=>{const all=[...state.inventory];state.recipes.forEach(r=>[r.a,r.b,r.result].forEach(x=>{if(!all.includes(x))all.push(x)}));state.inventory=all;$('inventoryNames').value=all.join('\n');persist();$('inventorySummary').textContent=`Added names from recipes; ${all.length} total.`;});
@@ -445,7 +566,9 @@ Fire</textarea>
     $('suggestionsPanel').classList.toggle('hidden', cloudRole !== 'owner');
     $('accountIdentity').classList.toggle('hidden', !signedIn);
     $('accountUserId').textContent = signedIn ? cloudUser.id : '';
+    $('bulkTab').classList.toggle('hidden', cloudRole === 'member');
     $('suggestionTab').classList.toggle('hidden', cloudRole !== 'member');
+    if (cloudRole === 'member' && document.querySelector('#add.view:not(.hidden)')) showTab('recipes');
     if (cloudRole !== 'member' && document.querySelector('#suggestion.view:not(.hidden)')) showTab('recipes');
     renderRecipes();
   }
