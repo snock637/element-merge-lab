@@ -32,10 +32,21 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     <div class="row" style="margin-top:10px">
       <button class="primary" id="cloudSignIn">Sign in</button>
       <button id="cloudSignUp">Create account</button>
+      <button class="primary" id="cloudGoogleSignIn">Continue with Google</button>
       <button id="cloudCreateNotebook" class="hidden">Create my shared notebook</button>
       <button id="cloudSync" disabled>Sync now</button>
       <button id="cloudSignOut" disabled>Sign out</button>
     </div>
+    <details class="small" style="margin-top:10px">
+      <summary>Set up Google sign-in (one time)</summary>
+      <ol>
+        <li>Create a Web application OAuth client in Google Cloud Console. Add <code>https://snock637.github.io</code> as an authorized JavaScript origin and copy the client ID and secret.</li>
+        <li>In Supabase, open Authentication → Sign In / Providers → Google, enable Google, and paste the client ID and secret there.</li>
+        <li>Copy the callback URL shown on Supabase’s Google provider page into the Google OAuth client’s authorized redirect URIs. Add <code>https://snock637.github.io/element-merge-lab/</code> to Supabase Auth’s allowed redirect URLs.</li>
+        <li>To link Google to your current notebook account when the Google email is different, enable manual identity linking in Supabase Auth settings. Matching verified emails are linked automatically.</li>
+      </ol>
+      <p>Google sign-in opens Google’s authorization page. This website never receives your Google password or client secret. New users can create an account with Google; signed-in users can link Google to their current notebook account.</p>
+    </details>
     <p class="small" id="cloudStatus" role="status" aria-live="polite">Not signed in · This device is using local storage.</p>
     <div class="row hidden" id="accountIdentity"><span class="small">Your account ID:</span><code id="accountUserId"></code><button id="copyAccountId">Copy ID</button></div>
     <div class="row hidden" id="localBackupRow"><span class="small">This device’s previous local notebook was kept separately.</span><button id="downloadLocalBackup">Download local backup</button></div>
@@ -502,6 +513,7 @@ Fire</textarea>
   // Supabase browser configuration: publishable key only; never place a secret/service-role key here.
   const SUPABASE_URL = 'https://xecxmdhpxhbbivxjmval.supabase.co';
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Jt70Z4BpR8S6ObCUDbekWA_cX-qSLi-';
+  const APP_REDIRECT_URL = 'https://snock637.github.io/element-merge-lab/';
   const LOCAL_BACKUP_KEY = 'element-merge-lab-local-before-sharing-v1';
   let cloudClient = null;
   let cloudUser = null;
@@ -580,6 +592,9 @@ Fire</textarea>
     $('cloudSignOut').disabled = !signedIn;
     $('cloudSignIn').disabled = signedIn;
     $('cloudSignUp').disabled = signedIn;
+    const googleLinked = signedIn && (cloudUser.identities || []).some(identity => identity.provider === 'google');
+    $('cloudGoogleSignIn').disabled = googleLinked;
+    $('cloudGoogleSignIn').textContent = googleLinked ? 'Google connected' : (signedIn ? 'Connect Google to this account' : 'Continue with Google');
     $('cloudCreateNotebook').classList.toggle('hidden', !signedIn || cloudRole !== 'local');
     $('sharingControls').classList.toggle('hidden', cloudRole !== 'owner');
     $('suggestionsPanel').classList.toggle('hidden', cloudRole !== 'owner');
@@ -862,12 +877,23 @@ Fire</textarea>
     }catch(error){setCloudStatus('Could not read the local backup.');}
   });
   $('cloudCreateNotebook').addEventListener('click',()=>createOwnerNotebook());
+  $('cloudGoogleSignIn').addEventListener('click',async()=>{
+    if(!cloudClient){setCloudStatus('Cloud client is still loading. Refresh and try again.');return;}
+    const linking=!!cloudUser;
+    setCloudStatus(linking?'Opening Google to connect your account…':'Opening Google sign-in…');
+    const startOAuth=linking?cloudClient.auth.linkIdentity.bind(cloudClient.auth):cloudClient.auth.signInWithOAuth.bind(cloudClient.auth);
+    const {error}=await startOAuth({
+      provider:'google',
+      options:{redirectTo:APP_REDIRECT_URL}
+    });
+    if(error)setCloudStatus((linking?'Could not connect Google: ':'Google sign-in failed: ')+error.message+' · Check that Google is enabled in Supabase'+(linking?' and manual identity linking is enabled if the emails differ.':'.'));
+  });
   $('cloudSignUp').addEventListener('click',async()=>{
     if(!cloudClient){setCloudStatus('Cloud client is still loading. Refresh and try again.');return;}
     const email=$('cloudEmail').value.trim(),password=$('cloudPassword').value;
     if(!email||password.length<8){setCloudStatus('Enter your email and a password with at least 8 characters.');return;}
     setCloudStatus('Creating your account…');
-    const {data,error}=await cloudClient.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+window.location.pathname}});
+    const {data,error}=await cloudClient.auth.signUp({email,password,options:{emailRedirectTo:APP_REDIRECT_URL}});
     if(error){setCloudStatus('Account creation failed: '+error.message);return;}
     if(data.session)await queueCloudSession(data.session);
     else setCloudStatus('Account created. Confirm the email link, return here, then sign in.');
@@ -926,3 +952,5 @@ Fire</textarea>
 </script>
 </body>
 </html>
+
+
