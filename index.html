@@ -24,8 +24,8 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
 
   <section class="panel" id="cloudPanel">
     <h2>Shared recipe notebook</h2>
-    <p class="hint">Sign in from any device. The notebook owner controls confirmed recipes; invited members can read the shared notebook and send experiments for review.</p>
-    <div class="grid">
+    <p class="hint" id="cloudHint">Sign in from any device. The notebook owner controls confirmed recipes; invited members can read the shared notebook and send experiments for review.</p>
+    <div class="grid" id="cloudAuthFields">
       <div class="field"><label for="cloudEmail">Email</label><input id="cloudEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
       <div class="field"><label for="cloudPassword">Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password"></div>
     </div>
@@ -37,7 +37,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       <button id="cloudSync" disabled>Sync now</button>
       <button id="cloudSignOut" disabled>Sign out</button>
     </div>
-    <details class="small" style="margin-top:10px">
+    <details class="small" id="googleSetup" style="margin-top:10px">
       <summary>Set up Google sign-in (one time)</summary>
       <ol>
         <li>Create a Web application OAuth client in Google Cloud Console. Add <code>https://snock637.github.io</code> as an authorized JavaScript origin and copy the client ID and secret.</li>
@@ -590,8 +590,14 @@ Fire</textarea>
     const signedIn = !!cloudUser;
     $('cloudSync').disabled = cloudRole !== 'owner';
     $('cloudSignOut').disabled = !signedIn;
-    $('cloudSignIn').disabled = signedIn;
-    $('cloudSignUp').disabled = signedIn;
+    $('cloudHint').classList.toggle('hidden', signedIn);
+    $('cloudAuthFields').classList.toggle('hidden', signedIn);
+    $('cloudSignIn').classList.toggle('hidden', signedIn);
+    $('cloudSignUp').classList.toggle('hidden', signedIn);
+    $('cloudGoogleSignIn').classList.toggle('hidden', signedIn);
+    $('googleSetup').classList.toggle('hidden', signedIn);
+    $('cloudSync').classList.toggle('hidden', !signedIn || cloudRole !== 'owner');
+    $('cloudSignOut').classList.toggle('hidden', !signedIn);
     const googleLinked = signedIn && (cloudUser.identities || []).some(identity => identity.provider === 'google');
     $('cloudGoogleSignIn').disabled = googleLinked;
     $('cloudGoogleSignIn').textContent = googleLinked ? 'Google connected' : (signedIn ? 'Connect Google to this account' : 'Continue with Google');
