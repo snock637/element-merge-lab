@@ -57,7 +57,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       <p class="small" id="memberSummary"></p>
       <div id="memberRows"></div>
     </div>
-    <div class="note">Your existing local recipes are kept. The owner can upload them when creating the shared notebook, and later owner devices merge saved local recipes into the cloud. Members’ previous local data gets a separate downloadable backup.</div>
+    <div class="note hidden">Your existing local recipes are kept. The owner can upload them when creating the shared notebook, and later owner devices merge saved local recipes into the cloud. Members’ previous local data gets a separate downloadable backup.</div>
   </section>
   <div class="stats">
     <div class="stat"><b id="recipeCount">0</b><span>Saved recipes</span></div>
@@ -596,7 +596,7 @@ Fire</textarea>
     $('cloudGoogleSignIn').disabled = googleLinked;
     $('cloudGoogleSignIn').textContent = googleLinked ? 'Google connected' : (signedIn ? 'Connect Google to this account' : 'Continue with Google');
     $('cloudCreateNotebook').classList.toggle('hidden', !signedIn || cloudRole !== 'local');
-    $('sharingControls').classList.toggle('hidden', cloudRole !== 'owner');
+    $('sharingControls').classList.add('hidden');
     $('suggestionsPanel').classList.toggle('hidden', cloudRole !== 'owner');
     $('accountIdentity').classList.toggle('hidden', !signedIn);
     $('accountUserId').textContent = signedIn ? cloudUser.id : '';
