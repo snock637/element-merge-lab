@@ -18,13 +18,12 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
 <body>
 <main>
   <header class="top">
-    <div><div class="eyebrow">Shared recipe notebook</div><h1 class="title">Element Merge Lab</h1><div class="sub">Track discoveries, preserve exact element names, and generate untested pairs. Nothing is autocorrected or case-normalized.</div></div>
+    <div><div class="eyebrow">Infinite Craft AI</div><h1 class="title">Element Merge Lab</h1></div>
     <div class="pill" id="connectionStatus">Local only · Saved in this browser</div>
   </header>
 
   <section class="panel" id="cloudPanel">
     <h2>Shared recipe notebook</h2>
-    <p class="hint" id="cloudHint">Sign in from any device. The notebook owner controls confirmed recipes; invited members can read the shared notebook and send experiments for review.</p>
     <div class="grid" id="cloudAuthFields">
       <div class="field"><label for="cloudEmail">Email</label><input id="cloudEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
       <div class="field"><label for="cloudPassword">Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password"></div>
@@ -36,21 +35,10 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       <button id="cloudCreateNotebook" class="hidden">Create my shared notebook</button>
       <button id="cloudSignOut" disabled>Sign out</button>
     </div>
-    <details class="small" id="googleSetup" style="margin-top:10px">
-      <summary>Set up Google sign-in (one time)</summary>
-      <ol>
-        <li>Create a Web application OAuth client in Google Cloud Console. Add <code>https://snock637.github.io</code> as an authorized JavaScript origin and copy the client ID and secret.</li>
-        <li>In Supabase, open Authentication → Sign In / Providers → Google, enable Google, and paste the client ID and secret there.</li>
-        <li>Copy the callback URL shown on Supabase’s Google provider page into the Google OAuth client’s authorized redirect URIs. Add <code>https://snock637.github.io/element-merge-lab/</code> to Supabase Auth’s allowed redirect URLs.</li>
-        <li>To link Google to your current notebook account when the Google email is different, enable manual identity linking in Supabase Auth settings. Matching verified emails are linked automatically.</li>
-      </ol>
-      <p>Google sign-in opens Google’s authorization page. This website never receives your Google password or client secret. New users can create an account with Google; signed-in users can link Google to their current notebook account.</p>
-    </details>
     <p class="small" id="cloudStatus" role="status" aria-live="polite">Not signed in · This device is using local storage.</p>
     <div class="row hidden" id="accountIdentity"><span class="small">Your account ID:</span><code id="accountUserId"></code><button id="copyAccountId">Copy ID</button></div>
     <div class="panel hidden" id="sharingControls">
       <h2>Invite a friend</h2>
-      <p class="hint">Ask your friend to create an account and send you their account ID. Add that ID here to give them read access and experiment-submission access.</p>
       <div class="row"><input id="inviteMemberId" autocomplete="off" placeholder="Friend’s Supabase account ID" style="flex:1;min-width:220px"><button class="primary" id="addMember">Invite as suggestor</button></div>
       <p class="small" id="memberSummary"></p>
       <div id="memberRows"></div>
@@ -63,37 +51,48 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   </div>
   <nav class="tabs" aria-label="Sections">
     <button class="tab active" data-tab="recipes">Recipe book</button>
+    <button class="tab" data-tab="unverified">Unverified Merges</button>
     <button class="tab hidden" id="bulkTab" data-tab="add">Add a merge</button>
     <button class="tab hidden" id="suggestionTab" data-tab="suggestion">Suggest a merge</button>
     <button class="tab" data-tab="candidates">Candidate generator</button>
-    <button class="tab" data-tab="inventory">Element inventory</button>
     <button class="tab" data-tab="shortest">Shortest path</button>
   </nav>
 
   <section id="recipes" class="view">
     <div class="panel">
-      <h2>Recipe book</h2><p class="hint">Search ingredients or results. Search can be case-sensitive; stored names are always exact.</p>
+      <h2>Recipe book</h2>
       <div class="row" style="margin-bottom:12px">
         <input id="recipeSearch" placeholder="Search recipes…" style="flex:1;min-width:190px">
         <select id="statusFilter" style="width:auto"><option value="all">All statuses</option><option value="confirmed">Confirmed</option><option value="experiment">Experiment</option></select>
+        <label class="small" for="recipeSort">Sort</label>
+        <select id="recipeSort" aria-label="Sort recipes" style="width:auto">
+          <option value="newest">Newest first</option>
+          <option value="numbers">Natural: numbers, then A–Z</option>
+          <option value="alphabetical">A–Z (case-insensitive)</option>
+          <option value="shortest">Shortest to longest</option>
+          <option value="longest">Longest to shortest</option>
+          <option value="special">Special characters last</option>
+        </select>
         <label class="check"><input type="checkbox" id="caseSearch"> Case-sensitive search</label>
       </div>
       <div class="tablewrap"><table><thead><tr><th>Ingredient A</th><th>Ingredient B</th><th>Result</th><th>Status</th><th></th></tr></thead><tbody id="recipeRows"></tbody></table></div>
       <div id="recipeEmpty" class="empty hidden">No matching recipes yet.</div>
-      <div class="panel hidden" id="suggestionsPanel">
-        <h2>Experiment inbox</h2>
-        <p class="hint">Suggestions stay separate until you approve them. Approval adds a confirmed recipe to the shared notebook.</p>
-        <div id="suggestionList"></div>
-        <div id="suggestionEmpty" class="empty hidden">No suggestions yet.</div>
-      </div>
-      <div class="note">Merge order is treated as irrelevant when checking whether a pair has already been tested. Different capitalization, punctuation, apostrophes, and spaces remain different element names.</div>
     </div>
   </section>
 
   <section id="add" class="view hidden">
     <div class="panel">
+      <h2>Add a merge</h2>
+      <form id="recipeForm" class="grid">
+        <div class="field"><label for="ingredientA">Ingredient A</label><input id="ingredientA" autocomplete="off" required></div>
+        <div class="field"><label for="ingredientB">Ingredient B</label><input id="ingredientB" autocomplete="off" required></div>
+        <div class="field full"><label for="mergeResult">Result</label><input id="mergeResult" autocomplete="off" required></div>
+        <div class="field"><label for="lengthPreview">Ingredient character count</label><input id="lengthPreview" readonly value="0 / 50"></div>
+        <div class="field full"><div class="row"><button class="primary" type="submit">Submit for verification</button><button type="button" id="clearRecipe">Clear fields</button></div></div>
+      </form>
+    </div>
+    <div class="panel">
       <h2>Paste many merges at once</h2>
-      <p class="hint">Paste one recipe per line in the format <span class="element">Ingredient A + Ingredient B = Result</span>. This keeps exact spelling, capitalization and punctuation. Lines that do not match are reported, not silently corrected.</p>
       <div class="field"><label for="bulkRecipes">Recipe batch</label><textarea id="bulkRecipes" spellcheck="false" style="min-height:260px">Eight Hundred + Cybertronian War = The Great War
 Coney Island + Four Hundred = Cyclone
 Eight Hundred + Hotdog Stand = Coney Island
@@ -194,8 +193,7 @@ Flower of Fire + Tears of Fire = Lava
 Baptism By Fire + Nuclear Waste = Nuclear Baptism
 Baptism By Fire + Ember Shower = Scorched Deluge
 Cut + Charizard Champion = Giga Impact</textarea></div>
-      <div class="row" style="margin-top:10px"><label class="check"><input type="checkbox" id="bulkAsExperiment"> Save these as experiments</label><button class="primary" type="button" id="bulkSave">Add all valid merges</button><button type="button" id="bulkClear">Clear batch</button><span class="small" id="bulkSummary"></span></div>
-      <div class="note">For confirmed merges, a new result replaces the previous confirmed result for that ingredient pair. Experiments are kept separately and never replace confirmed results. Ingredient order is treated as equivalent. The 50-character limit is checked for each pair.</div>
+      <div class="row" style="margin-top:10px"><button class="primary" type="button" id="bulkSave">Add to Unverified</button><button type="button" id="bulkClear">Clear batch</button><span class="small" id="bulkSummary"></span></div>
     </div>
 
   </section>
@@ -211,52 +209,41 @@ Cut + Charizard Champion = Giga Impact</textarea></div>
           <label for="suggestionLength">Ingredient character count</label>
           <input id="suggestionLength" readonly value="0 / 50">
         </div>
-        <div class="field full"><button class="primary" type="submit">Send to owner for review</button></div>
+        <div class="field full"><button class="primary" type="submit">Submit for verification</button></div>
       </form>
+    </div>
+  </section>
+
+  <section id="unverified" class="view hidden">
+    <div class="panel">
+      <h2>Unverified Merges</h2>
+      <div id="unverifiedList"></div>
+      <div id="unverifiedEmpty" class="empty hidden">No unverified merges.</div>
     </div>
   </section>
 
   <section id="candidates" class="view hidden">
     <div class="panel">
-      <h2>Candidate-pair generator</h2><p class="hint">Choose exact element names from your inventory. The generator skips already-tested pairs and reversed duplicates.</p>
-      <div class="field"><label for="candidateTarget">Research target / notes (optional)</label><input id="candidateTarget" placeholder="e.g. Yang Mills and Mass Gap"></div>
-      <div class="field" style="margin-top:12px"><label for="candidateNames">Elements to combine (one exact name per line)</label><textarea id="candidateNames" spellcheck="false"></textarea></div>
-      <div class="row" style="margin-top:10px"><button class="primary" id="generatePairs">Generate untested pairs</button><button id="copyPairs" disabled>Copy generated pairs</button><span class="small" id="candidateSummary"></span></div>
+      <h2>Candidate-pair generator</h2>
+      <div class="row"><button class="primary" id="generatePairs">Generate untested pairs</button></div>
       <div id="candidateList" style="margin-top:12px"></div>
-      <div class="note">Pairs exceeding 50 combined characters are excluded. The tool does not guess results; use “Add a merge” after testing a pair in-game.</div>
     </div>
   </section>
-
-  <section id="inventory" class="view hidden">
-    <div class="panel">
-      <h2>Element inventory</h2><p class="hint">One element per line. Exact duplicates are ignored, but `Space`, `'Space`, `space`, and ` Space` are separate entries.</p>
-      <div class="field"><label for="inventoryNames">Your elements</label><textarea id="inventoryNames" spellcheck="false"></textarea></div>
-      <div class="row" style="margin-top:10px"><button class="primary" id="saveInventory">Save inventory</button><button id="loadInventoryFromRecipes">Add names from recipe book</button><span class="small" id="inventorySummary"></span></div>
-    </div>
-  </section>
-
 
   <section id="shortest" class="view hidden">
     <div class="panel">
       <h2>Shortest recipe path</h2>
-      <p class="hint">Find the smallest confirmed merge plan from your starter elements. Experiments are ignored; names are matched exactly.</p>
       <div class="field">
-        <label for="pathTarget">Target element (exact name)</label>
+        <label for="pathTarget">Target element</label>
         <input id="pathTarget" autocomplete="off" placeholder="e.g. Mercury">
       </div>
-      <div class="field" style="margin-top:12px">
-        <label for="pathStarters">Starting elements (one exact name per line)</label>
-        <textarea id="pathStarters" spellcheck="false">Water
-Earth
-Wind
-Fire</textarea>
-      </div>
       <div class="row" style="margin-top:10px">
-        <button class="primary" id="findPath">Find shortest path</button>
-        <span class="small" id="pathSummary"></span>
+        <button class="primary" id="findPath">Find shortest paths</button>
       </div>
-      <div id="pathResults" style="margin-top:14px"></div>
-      <div class="note">The solver uses only recipes marked Confirmed in your notebook. It reuses already-created elements and lists each required merge once. If there is no confirmed route in your saved recipes, it will say so rather than invent one.</div>
+      <div class="grid" style="margin-top:12px">
+        <section class="panel" style="margin:0"><h3 style="margin:0 0 8px">Verified shortest path</h3><div class="small" id="verifiedPathSummary"></div><div id="verifiedPathSteps"></div></section>
+        <section class="panel" style="margin:0"><h3 style="margin:0 0 8px">Experimental shortest path</h3><div class="small" id="experimentalPathSummary"></div><div id="experimentalPathSteps"></div></section>
+      </div>
     </div>
   </section>
 
@@ -319,36 +306,95 @@ Fire</textarea>
     ['Space','JJ','Spacecraft','confirmed'],
     ["'Space",'JJ','Vacuum','confirmed']
   ];
-  const starterInventory = [
-    'Yang Mills','Mass Gap','and','AND','And','Yang','Mills','Mass','Gap',
-    'Prefix','Suffix','Remove First','Remove Last','Infix','Append','Prepend',
-    'Replace','String','Substring','Conjunction','Interfix','Between','Concatenation',
-    'Space',"'Space",'JJ'
-  ];
   let state = loadState();
   let generated = [];
+  let pendingSuggestionRows = [];
   const $ = id => document.getElementById(id);
-  function freshState(){ return {recipes: starterRecipes.map((r,i)=>({id:i+1,a:r[0],b:r[1],result:r[2],status:r[3],createdAt:new Date().toISOString()})), inventory:[...starterInventory], nextId:starterRecipes.length+1}; }
-  function loadState(){ try { const raw=localStorage.getItem(STORE_KEY); if(raw){const parsed=JSON.parse(raw); if(Array.isArray(parsed.recipes)&&Array.isArray(parsed.inventory)) return parsed;} } catch(e){} return freshState(); }
+  function freshState(){ return {recipes: starterRecipes.map((r,i)=>({id:i+1,a:r[0],b:r[1],result:r[2],status:r[3],createdAt:new Date().toISOString()})), unverified:[], nextId:starterRecipes.length+1}; }
+  function loadState(){ try { const raw=localStorage.getItem(STORE_KEY); if(raw){const parsed=JSON.parse(raw); if(Array.isArray(parsed.recipes)){const recipes=parsed.recipes.map(r=>({...r}));const unverified=Array.isArray(parsed.unverified)?parsed.unverified.map(r=>({...r})):[];const maxId=recipes.reduce((max,r)=>Math.max(max,Number(r.id)||0),0);return {recipes,unverified,nextId:Math.max(Number(parsed.nextId)||1,maxId+1)};} } } catch(e){} return freshState(); }
   function persist(){ localStorage.setItem(STORE_KEY,JSON.stringify(state)); updateStats(); }
   function exactPairKey(a,b){ return a < b ? JSON.stringify([a,b]) : JSON.stringify([b,a]); }
+  function mergeSubmissionKey(a,b,result){return exactPairKey(a,b);}
+  function makeUnverifiedId(){return 'local-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
+  function hasDuplicateSubmission(a,b,result){
+    const signature=mergeSubmissionKey(a,b,result);
+    return [...state.recipes,...state.unverified,...pendingSuggestionRows].some(item=>{
+      const itemA=item.a!==undefined?item.a:item.ingredient_a;
+      const itemB=item.b!==undefined?item.b:item.ingredient_b;
+      const itemResult=item.result!==undefined?item.result:item.proposed_result;
+      return typeof itemA==='string'&&typeof itemB==='string'&&typeof itemResult==='string'&&mergeSubmissionKey(itemA,itemB,itemResult)===signature;
+    });
+  }
+  function addUnverifiedMerge(a,b,result){
+    if(cloudRole==='member')return {ok:false,duplicate:false};
+    if(hasDuplicateSubmission(a,b,result))return {ok:false,duplicate:true};
+    state.unverified.push({id:makeUnverifiedId(),a,b,result,createdAt:new Date().toISOString()});
+    persist();renderUnverified();
+    return {ok:true,duplicate:false};
+  }
   function htmlEscape(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.timer); toast.timer=setTimeout(()=>t.style.display='none',2200); }
+  function compareCodePointText(a,b){
+    const left=Array.from(a),right=Array.from(b),limit=Math.min(left.length,right.length);
+    for(let i=0;i<limit;i++){const x=left[i].codePointAt(0),y=right[i].codePointAt(0);if(x!==y)return x<y?-1:1;}
+    return left.length===right.length?0:left.length<right.length?-1:1;
+  }
+  function compareCaseInsensitiveText(a,b){return compareCodePointText(a.toLowerCase(),b.toLowerCase())||compareCodePointText(a,b);}
+  function isOrdinarySortName(name){return /^[\p{L}\p{M}\p{N}\s]*$/u.test(name);}
+  function numberFirstNameGroup(name){return !isOrdinarySortName(name)?2:/^[0-9]/.test(name)?0:1;}
+  function compareNumberFirstName(a,b){
+    const ga=numberFirstNameGroup(a),gb=numberFirstNameGroup(b);if(ga!==gb)return ga-gb;
+    if(ga===0){
+      const ma=a.match(/^([0-9]+)(.*)$/),mb=b.match(/^([0-9]+)(.*)$/);
+      const na=ma[1].replace(/^0+(?=\d)/,''),nb=mb[1].replace(/^0+(?=\d)/,'');
+      if(na.length!==nb.length)return na.length-nb.length;
+      const numeric=compareCodePointText(na,nb);if(numeric)return numeric;
+      const suffix=compareCaseInsensitiveText(ma[2],mb[2]);if(suffix)return suffix;
+    }
+    return compareCaseInsensitiveText(a,b);
+  }
+  function alphabeticalNameGroup(name){return !isOrdinarySortName(name)?2:/^[0-9]/.test(name)?1:0;}
+  function compareAlphabeticalName(a,b){
+    const ga=alphabeticalNameGroup(a),gb=alphabeticalNameGroup(b);if(ga!==gb)return ga-gb;
+    if(ga===1)return compareNumberFirstName(a,b);
+    return compareCaseInsensitiveText(a,b);
+  }
+  function compareRecipeFields(left,right,comparator){
+    for(const key of ['result','a','b']){const order=comparator(left[key],right[key]);if(order)return order;}
+    return 0;
+  }
+  const recipeGraphemeSegmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
+  function recipeCharacterCount(value){
+    if(!recipeGraphemeSegmenter)return Array.from(value).length;
+    let count=0;for(const _ of recipeGraphemeSegmenter.segment(value))count++;return count;
+  }
+  function recipeCombinedNameLength(recipe){return recipeCharacterCount(recipe.a)+recipeCharacterCount(recipe.b)+recipeCharacterCount(recipe.result);}
+  function recipeHasSpecialName(recipe){return ![recipe.a,recipe.b,recipe.result].every(isOrdinarySortName);}
   function updateStats(){
     $('recipeCount').textContent=state.recipes.length;
-    const names=new Set(state.inventory); state.recipes.forEach(r=>{names.add(r.a);names.add(r.b);names.add(r.result)});
+    const names=new Set(); state.recipes.forEach(r=>{names.add(r.a);names.add(r.b);names.add(r.result)});
     $('elementCount').textContent=names.size;
     $('testedCount').textContent=new Set(state.recipes.map(r=>exactPairKey(r.a,r.b))).size;
   }
   function showTab(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); if(tab==='recipes')renderRecipes();}
   document.querySelectorAll('.tab[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
   function renderRecipes(){
-    const q=$('recipeSearch').value; const sensitive=$('caseSearch').checked; const filter=$('statusFilter').value;
+    const q=$('recipeSearch').value; const sensitive=$('caseSearch').checked; const filter=$('statusFilter').value; const sortMode=$('recipeSort').value;
     const rows=state.recipes.filter(r=>{
       if(filter!=='all'&&r.status!==filter)return false;
       const hay=[r.a,r.b,r.result].join('\n');
       return !q || (sensitive?hay.includes(q):hay.toLocaleLowerCase().includes(q.toLocaleLowerCase()));
     }).slice().reverse();
+    if(sortMode==='numbers')rows.sort((left,right)=>compareRecipeFields(left,right,compareNumberFirstName));
+    else if(sortMode==='alphabetical')rows.sort((left,right)=>compareRecipeFields(left,right,compareAlphabeticalName));
+    else if(sortMode==='shortest'||sortMode==='longest')rows.sort((left,right)=>{
+      const difference=recipeCombinedNameLength(left)-recipeCombinedNameLength(right);
+      return (sortMode==='shortest'?difference:-difference)||compareRecipeFields(left,right,compareAlphabeticalName);
+    });
+    else if(sortMode==='special')rows.sort((left,right)=>{
+      const group=Number(recipeHasSpecialName(left))-Number(recipeHasSpecialName(right));
+      return group||compareRecipeFields(left,right,compareAlphabeticalName);
+    });
     $('recipeRows').innerHTML=rows.map(r=>{
       const actions=cloudRole==='member'?'<span class="small">Owner managed</span>':`<button class="danger" data-delete="${r.id}" aria-label="Delete recipe">Delete</button>`;
       return `<tr><td class="element">${htmlEscape(r.a)}</td><td class="element">${htmlEscape(r.b)}</td><td class="element">${htmlEscape(r.result)}</td><td><span class="status ${r.status==='experiment'?'test':''}">${r.status==='experiment'?'Experiment':'Confirmed'}</span></td><td>${actions}</td></tr>`;
@@ -359,7 +405,7 @@ Fire</textarea>
       state.recipes=state.recipes.filter(r=>r.id!==Number(b.dataset.delete));persist();renderRecipes();toast('Recipe deleted');
     }));
   }
-  $('recipeSearch').addEventListener('input',renderRecipes);$('caseSearch').addEventListener('change',renderRecipes);$('statusFilter').addEventListener('change',renderRecipes);
+  $('recipeSearch').addEventListener('input',renderRecipes);$('caseSearch').addEventListener('change',renderRecipes);$('statusFilter').addEventListener('change',renderRecipes);$('recipeSort').addEventListener('change',renderRecipes);
   function updateSuggestionLength(){
     const a=$('suggestionA').value,b=$('suggestionB').value,n=a.length+b.length;
     $('suggestionLength').value=String(n)+' / '+MAX_PAIR_LENGTH;
@@ -375,42 +421,51 @@ Fire</textarea>
       await submitSuggestion(a,b,result);
       e.target.reset();
       updateSuggestionLength();
-      setCloudStatus('Experiment sent for owner review.');
-      toast('Suggestion sent to owner');
+      setCloudStatus('Merge sent to Unverified Merges.');
+      toast('Merge sent for verification');
     }catch(error){setCloudStatus('Suggestion failed: '+(error.message||'unknown error'));}
   });
-  $('bulkSave').addEventListener('click',()=>{if(cloudRole==='member'){toast('Only the notebook owner can save shared recipes');return;}
-    const lines=$('bulkRecipes').value.split(/\r?\n/); let added=0,updated=0,duplicates=0,tooLong=0,invalid=[];
-    const status=$('bulkAsExperiment').checked?'experiment':'confirmed';
-    for(let i=0;i<lines.length;i++){const line=lines[i];if(line.length===0)continue;const m=line.match(/^(.+?) \+ (.+?) = (.*)$/);if(!m){invalid.push(i+1);continue;}const a=m[1],b=m[2],result=m[3];if(a.length+b.length>MAX_PAIR_LENGTH){tooLong++;continue;}const pair=exactPairKey(a,b);if(status==='confirmed'){const old=state.recipes.find(r=>r.status==='confirmed'&&exactPairKey(r.a,r.b)===pair);if(old){if(old.result===result){duplicates++;continue;}old.a=a;old.b=b;old.result=result;old.createdAt=new Date().toISOString();updated++;}else{state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});added++;}}else{const duplicate=state.recipes.some(r=>r.status==='experiment'&&exactPairKey(r.a,r.b)===pair&&r.result===result);if(duplicate){duplicates++;continue;}state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});added++;}[a,b,result].forEach(x=>{if(!state.inventory.includes(x))state.inventory.push(x)});}
-    persist();renderRecipes();$('inventoryNames').value=state.inventory.join('\n');$('candidateNames').value=state.inventory.join('\n');
-    $('bulkSummary').textContent=`Added ${added}; updated ${updated} confirmed results; skipped ${duplicates} duplicates; ${tooLong} over 50 chars; ${invalid.length} invalid lines${invalid.length?' (line '+invalid.slice(0,12).join(', ')+(invalid.length>12?', …':'')+')':''}.`;
-    toast(`Added ${added} merges`);
+  function updateMergeLength(){const n=$('ingredientA').value.length+$('ingredientB').value.length;$('lengthPreview').value=String(n)+' / '+MAX_PAIR_LENGTH;$('lengthPreview').style.borderColor=n>MAX_PAIR_LENGTH?'var(--bad)':'var(--line)';}
+  ['ingredientA','ingredientB'].forEach(id=>$(id).addEventListener('input',updateMergeLength));
+  $('recipeForm').addEventListener('submit',event=>{
+    event.preventDefault();
+    const a=$('ingredientA').value,b=$('ingredientB').value,result=$('mergeResult').value;
+    if(a.length+b.length>MAX_PAIR_LENGTH){toast('Pair exceeds 50 characters');return;}
+    const added=addUnverifiedMerge(a,b,result);
+    if(!added.ok){toast(added.duplicate?'That merge is already submitted or saved':'Only the notebook owner can add merges');return;}
+    event.target.reset();updateMergeLength();showTab('unverified');toast('Merge sent for verification');
+  });
+  $('clearRecipe').addEventListener('click',()=>{$('recipeForm').reset();updateMergeLength();});
+  $('bulkSave').addEventListener('click',()=>{if(cloudRole==='member'){toast('Only the notebook owner can add merges');return;}
+    const lines=$('bulkRecipes').value.split(/\r?\n/); let added=0,duplicates=0,tooLong=0,invalid=[];
+    const seen=new Set([...state.recipes,...state.unverified,...pendingSuggestionRows].map(r=>mergeSubmissionKey(r.a||r.ingredient_a,r.b||r.ingredient_b,r.result||r.proposed_result)));
+    for(let i=0;i<lines.length;i++){
+      const line=lines[i];if(line.length===0)continue;const m=line.match(/^(.+?) \+ (.+?) = (.*)$/);if(!m){invalid.push(i+1);continue;}
+      const a=m[1],b=m[2],result=m[3];if(a.length+b.length>MAX_PAIR_LENGTH){tooLong++;continue;}
+      const key=mergeSubmissionKey(a,b,result);if(seen.has(key)){duplicates++;continue;}seen.add(key);
+      state.unverified.push({id:makeUnverifiedId(),a,b,result,createdAt:new Date().toISOString()});added++;
+    }
+    if(added){persist();renderUnverified();}
+    $('bulkSummary').textContent=`Added ${added} to Unverified; ${duplicates} duplicates; ${tooLong} over 50 chars; ${invalid.length} invalid lines.`;
+    toast(`Added ${added} to Unverified`);
   });
   $('bulkClear').addEventListener('click',()=>{$('bulkRecipes').value='';$('bulkSummary').textContent='Batch cleared.';});
-  $('inventoryNames').value=state.inventory.join('\n');
-  $('saveInventory').addEventListener('click',()=>{const vals=$('inventoryNames').value.split('\n').filter(x=>x.length>0);state.inventory=[...new Set(vals)];persist();$('inventorySummary').textContent=`Saved ${state.inventory.length} exact element names.`;toast('Inventory saved');});
-  $('loadInventoryFromRecipes').addEventListener('click',()=>{const all=[...state.inventory];state.recipes.forEach(r=>[r.a,r.b,r.result].forEach(x=>{if(!all.includes(x))all.push(x)}));state.inventory=all;$('inventoryNames').value=all.join('\n');persist();$('inventorySummary').textContent=`Added names from recipes; ${all.length} total.`;});
-  $('candidateNames').value=state.inventory.join('\n');
   $('generatePairs').addEventListener('click',()=>{
-    const names=[...new Set($('candidateNames').value.split('\n').filter(x=>x.length>0))];
-    const tested=new Set(state.recipes.map(r=>exactPairKey(r.a,r.b)));generated=[];
-    for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
-      const a=names[i],b=names[j]; if(a.length+b.length>MAX_PAIR_LENGTH)continue;
-      if(tested.has(exactPairKey(a,b)))continue;
+    const unverified=[...state.unverified,...pendingSuggestionRows.map(row=>({a:row.ingredient_a,b:row.ingredient_b,result:row.proposed_result}))];
+    const names=[...new Set([...state.recipes,...unverified].flatMap(recipe=>[recipe.a,recipe.b,recipe.result]).filter(name=>typeof name==='string'&&name.length>0))];
+    const tested=new Set([...state.recipes,...unverified].map(r=>exactPairKey(r.a,r.b)));generated=[];
+    outer: for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
+      const a=names[i],b=names[j];if(a.length+b.length>MAX_PAIR_LENGTH||tested.has(exactPairKey(a,b)))continue;
       generated.push({a,b});
+      if(generated.length===500)break outer;
     }
-    $('candidateSummary').textContent=`${generated.length} untested pairs from ${names.length} exact names.`;
-    $('copyPairs').disabled=generated.length===0;
-    $('candidateList').innerHTML=generated.length?generated.slice(0,500).map((p,i)=>`<div class="candidate"><div><span class="element">${htmlEscape(p.a)}</span><span class="small"> + </span><span class="element">${htmlEscape(p.b)}</span><div class="small">${p.a.length+p.b.length} / 50 characters</div></div><button data-copy="${i}">Copy pair</button></div>`).join('')+(generated.length>500?`<p class="small">Showing first 500 of ${generated.length}. Copy all to get the full list.</p>`:''):'<div class="empty">No untested pairs fit the 50-character limit.</div>';
-    document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{const p=generated[Number(b.dataset.copy)];copyText(`${p.a} | ${p.b}`);}));
+    $('candidateList').innerHTML=generated.length?generated.map(p=>`<div class="candidate"><div><span class="element">${htmlEscape(p.a)}</span><span class="small"> + </span><span class="element">${htmlEscape(p.b)}</span></div></div>`).join(''):'<div class="empty">No untested pairs.</div>';
   });
-  $('copyPairs').addEventListener('click',()=>copyText(generated.map(p=>`${p.a} | ${p.b}`).join('\n')));
 
-  function findShortestConfirmedPlan(target, starters) {
+  function findShortestPlan(target, starters, recipes) {
     const base = new Set(starters);
     if (base.has(target)) return { steps: [], alreadyOwned: true };
-    const recipes = state.recipes.filter(r => r.status === 'confirmed' && r.a.length > 0 && r.b.length > 0 && r.result.length > 0);
+    recipes = recipes.filter(r => typeof r.a==='string'&&typeof r.b==='string'&&typeof r.result==='string'&&r.a.length>0&&r.b.length>0&&r.result.length>0);
     const best = new Map();
     base.forEach(name => best.set(name, { needed: new Set(), recipe: null }));
     // Relax recipes until no element can be reached with a smaller unique-merge plan.
@@ -443,7 +498,7 @@ Fire</textarea>
       const recipe = plan.recipe;
       if (!build(recipe.a) || !build(recipe.b)) return false;
       visited.add(name);
-      steps.push({ a: recipe.a, b: recipe.b, result: recipe.result });
+      steps.push({ a: recipe.a, b: recipe.b, result: recipe.result, unverified: recipe.unverified===true });
       return true;
     }
     if (!build(target)) return null;
@@ -451,22 +506,26 @@ Fire</textarea>
   }
   $('findPath').addEventListener('click', () => {
     const target = $('pathTarget').value;
-    const starters = $('pathStarters').value.split(/\r?\n/).filter(x => x.length > 0);
-    $('pathResults').innerHTML = '';
-    if (target.length === 0) { $('pathSummary').textContent = 'Enter an exact target element name.'; return; }
-    const path = findShortestConfirmedPlan(target, starters);
-    if (!path) {
-      $('pathSummary').textContent = 'No confirmed path found in the recipes currently saved.';
-      $('pathResults').innerHTML = '<div class="empty">No route found. Add confirmed recipes that connect your starter elements to this target, then search again.</div>';
-      return;
+    const starters = ['Water','Earth','Wind','Fire'];
+    const verifiedRecipes=state.recipes.filter(recipe=>recipe.status==='confirmed').map(recipe=>({...recipe,unverified:false}));
+    const experimentalRecipes=verifiedRecipes.slice();
+    const known=new Set(verifiedRecipes.map(recipe=>mergeSubmissionKey(recipe.a,recipe.b,recipe.result)));
+    [...state.unverified,...pendingSuggestionRows.map(row=>({a:row.ingredient_a,b:row.ingredient_b,result:row.proposed_result}))].forEach(recipe=>{
+      const signature=mergeSubmissionKey(recipe.a,recipe.b,recipe.result);
+      if(known.has(signature))return;
+      known.add(signature);
+      experimentalRecipes.push({...recipe,unverified:true});
+    });
+    function showPath(path,summaryId,stepsId){
+      const summary=$(summaryId),stepsElement=$(stepsId);
+      if(target.length===0){summary.textContent='Enter a target element.';stepsElement.innerHTML='';return;}
+      if(!path){summary.textContent='No route found.';stepsElement.innerHTML='';return;}
+      if(path.alreadyOwned){summary.textContent='Already available.';stepsElement.innerHTML='';return;}
+      summary.textContent=`${path.steps.length} merge${path.steps.length===1?'':'s'}`;
+      stepsElement.innerHTML='<ol style="padding-left:22px">'+path.steps.map(step=>`<li style="padding:7px 0"><span class="element">${htmlEscape(step.a)}</span> + <span class="element">${htmlEscape(step.b)}</span> = <b class="element">${htmlEscape(step.result)}</b>${step.unverified?' <span class="status test">Unverified</span>':''}</li>`).join('')+'</ol>';
     }
-    if (path.alreadyOwned) {
-      $('pathSummary').textContent = '0 merges · The target is already in your starting elements.';
-      $('pathResults').innerHTML = `<div class="panel"><b class="element">${htmlEscape(target)}</b> is already available at the start.</div>`;
-      return;
-    }
-    $('pathSummary').textContent = `${path.steps.length} confirmed merge${path.steps.length === 1 ? '' : 's'} in the shortest plan found.`;
-    $('pathResults').innerHTML = '<ol style="padding-left:22px">' + path.steps.map(step => `<li style="padding:7px 0"><span class="element">${htmlEscape(step.a)}</span> + <span class="element">${htmlEscape(step.b)}</span> = <b class="element">${htmlEscape(step.result)}</b></li>`).join('') + '</ol>' + `<div class="note">Target: <b class="element">${htmlEscape(target)}</b></div>`;
+    showPath(target.length?findShortestPlan(target,starters,verifiedRecipes):null,'verifiedPathSummary','verifiedPathSteps');
+    showPath(target.length?findShortestPlan(target,starters,experimentalRecipes):null,'experimentalPathSummary','experimentalPathSteps');
   });
 
   function copyText(text){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(()=>toast('Copied')).catch(()=>fallbackCopy(text));else fallbackCopy(text);}
@@ -499,12 +558,12 @@ Fire</textarea>
   }
   function stateFromNotebook(value) {
     const recipes = value && Array.isArray(value.recipes) ? value.recipes.map(r => ({...r})) : [];
-    const inventory = value && Array.isArray(value.inventory) ? value.inventory.slice() : [];
+    const unverified = value && Array.isArray(value.unverified) ? value.unverified.map(r => ({...r})) : [];
     const nextId = Number(value && value.nextId) || recipes.length + 1;
-    return {recipes, inventory, nextId:Math.max(1,nextId)};
+    return {recipes, unverified, nextId:Math.max(1,nextId)};
   }
   function currentNotebook() {
-    return {recipes:state.recipes, inventory:state.inventory, nextId:state.nextId};
+    return {recipes:state.recipes, unverified:state.unverified, nextId:state.nextId};
   }
   function sameNotebook(left, right) {
     return JSON.stringify(stateFromNotebook(left)) === JSON.stringify(stateFromNotebook(right));
@@ -527,15 +586,27 @@ Fire</textarea>
       merged.recipes.push({...recipe,id:nextId++});
       seen.add(signature);
     }
-    for (const name of incoming.inventory) if (!merged.inventory.includes(name)) merged.inventory.push(name);
+    const unverifiedSeen = new Set();
+    for (const recipe of merged.recipes) {
+      if (typeof recipe.a === 'string' && typeof recipe.b === 'string' && typeof recipe.result === 'string') unverifiedSeen.add(mergeSubmissionKey(recipe.a,recipe.b,recipe.result));
+    }
+    for (const merge of merged.unverified) {
+      if (typeof merge.a === 'string' && typeof merge.b === 'string' && typeof merge.result === 'string') unverifiedSeen.add(mergeSubmissionKey(merge.a,merge.b,merge.result));
+    }
+    for (const merge of incoming.unverified) {
+      if (typeof merge.a !== 'string' || typeof merge.b !== 'string' || typeof merge.result !== 'string') continue;
+      const signature = mergeSubmissionKey(merge.a,merge.b,merge.result);
+      if (unverifiedSeen.has(signature)) continue;
+      merged.unverified.push({...merge});
+      unverifiedSeen.add(signature);
+    }
     merged.nextId = Math.max(nextId, Number(incoming.nextId)||1);
     return merged;
   }
   function renderNotebookState() {
-    $('inventoryNames').value = state.inventory.join('\n');
-    $('candidateNames').value = state.inventory.join('\n');
     updateStats();
     renderRecipes();
+    renderUnverified();
   }
   function applyNotebookState(notebook) {
     state = stateFromNotebook(notebook);
@@ -551,19 +622,16 @@ Fire</textarea>
   function updateCloudButtons() {
     const signedIn = !!cloudUser;
     $('cloudSignOut').disabled = !signedIn;
-    $('cloudHint').classList.toggle('hidden', signedIn);
     $('cloudAuthFields').classList.toggle('hidden', signedIn);
     $('cloudSignIn').classList.toggle('hidden', signedIn);
     $('cloudSignUp').classList.toggle('hidden', signedIn);
     $('cloudGoogleSignIn').classList.toggle('hidden', signedIn);
-    $('googleSetup').classList.toggle('hidden', signedIn);
     $('cloudSignOut').classList.toggle('hidden', !signedIn);
     const googleLinked = signedIn && (cloudUser.identities || []).some(identity => identity.provider === 'google');
     $('cloudGoogleSignIn').disabled = googleLinked;
     $('cloudGoogleSignIn').textContent = googleLinked ? 'Google connected' : (signedIn ? 'Connect Google to this account' : 'Continue with Google');
     $('cloudCreateNotebook').classList.toggle('hidden', !signedIn || cloudRole !== 'local');
     $('sharingControls').classList.add('hidden');
-    $('suggestionsPanel').classList.toggle('hidden', cloudRole !== 'owner');
     $('accountIdentity').classList.toggle('hidden', !signedIn);
     $('accountUserId').textContent = signedIn ? cloudUser.id : '';
     $('bulkTab').classList.toggle('hidden', cloudRole === 'member');
@@ -571,6 +639,7 @@ Fire</textarea>
     if (cloudRole === 'member' && document.querySelector('#add.view:not(.hidden)')) showTab('recipes');
     if (cloudRole !== 'member' && document.querySelector('#suggestion.view:not(.hidden)')) showTab('recipes');
     renderRecipes();
+    renderUnverified();
   }
   function scheduleOwnerSave() {
     if (cloudRole !== 'owner' || !cloudClient) return;
@@ -640,47 +709,71 @@ Fire</textarea>
       setCloudStatus('Member access removed.');
     }));
   }
-  async function refreshSuggestions() {
-    if (cloudRole !== 'owner' || !cloudUser) return;
-    const {data,error} = await cloudClient.from('notebook_suggestions')
-      .select('id,notebook_id,user_id,ingredient_a,ingredient_b,proposed_result,status')
-      .eq('notebook_id',cloudUser.id).order('id',{ascending:false});
-    if (error) throw error;
-    const rows=data||[];
-    $('suggestionEmpty').classList.toggle('hidden',rows.length!==0);
-    $('suggestionList').innerHTML=rows.map(s=>{
-      const status=String(s.status||'experiment');
-      const controls=status==='experiment'
-        ? '<div class="row"><button class="primary" data-approve-suggestion="'+htmlEscape(s.id)+'">Approve as confirmed</button><button class="danger" data-reject-suggestion="'+htmlEscape(s.id)+'">Reject</button></div>'
-        : '<span class="small">Reviewed by owner</span>';
-      return '<div class="candidate"><div><span class="element">'+htmlEscape(s.ingredient_a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(s.ingredient_b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(s.proposed_result)+'</b><div class="small">Submitted by '+htmlEscape(s.user_id)+' · '+htmlEscape(status)+'</div></div>'+controls+'</div>';
-    }).join('');
-    document.querySelectorAll('[data-approve-suggestion]').forEach(button=>button.addEventListener('click',async()=>{
-      button.disabled=true;
-      try {
-        const {error}=await cloudClient.rpc('approve_notebook_suggestion',{p_suggestion_id:button.dataset.approveSuggestion});
-        if(error) throw error;
-        await onNotebookRealtime();
-        await refreshSuggestions();
-        toast('Suggestion approved and confirmed');
-      } catch(error) {
-        button.disabled=false;
-        setCloudStatus('Approval failed: '+(error.message||'unknown error'));
+  async function refreshUnverified() {
+    pendingSuggestionRows=[];
+    if(cloudClient&&cloudUser&&cloudOwnerId&&(cloudRole==='owner'||cloudRole==='member')){
+      const {data,error}=await cloudClient.from('notebook_suggestions')
+        .select('id,notebook_id,user_id,ingredient_a,ingredient_b,proposed_result,status')
+        .eq('notebook_id',cloudOwnerId).eq('status','experiment').order('id',{ascending:false});
+      if(error)throw error;
+      pendingSuggestionRows=data||[];
+    }
+    renderUnverified();
+  }
+  function renderUnverified() {
+    const canReview=cloudRole==='owner';
+    const localRows=state.unverified.slice().reverse().map(merge=>{
+      const controls=canReview?'<div class="row"><button class="primary" data-verify-local="'+htmlEscape(merge.id)+'">Verify</button><button class="danger" data-reject-local="'+htmlEscape(merge.id)+'">Reject</button></div>':'';
+      return '<div class="candidate"><div><span class="element">'+htmlEscape(merge.a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.result)+'</b></div>'+controls+'</div>';
+    });
+    const suggestionRows=pendingSuggestionRows.map(merge=>{
+      const controls=canReview?'<div class="row"><button class="primary" data-verify-suggestion="'+htmlEscape(merge.id)+'">Verify</button><button class="danger" data-reject-suggestion="'+htmlEscape(merge.id)+'">Reject</button></div>':'';
+      return '<div class="candidate"><div><span class="element">'+htmlEscape(merge.ingredient_a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.ingredient_b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.proposed_result)+'</b></div>'+controls+'</div>';
+    });
+    const rows=localRows.concat(suggestionRows);
+    $('unverifiedEmpty').classList.toggle('hidden',rows.length!==0);
+    $('unverifiedList').innerHTML=rows.join('');
+    document.querySelectorAll('[data-verify-local]').forEach(button=>button.addEventListener('click',()=>{
+      const merge=state.unverified.find(item=>String(item.id)===button.dataset.verifyLocal);if(!merge)return;
+      const signature=mergeSubmissionKey(merge.a,merge.b,merge.result);
+      if(!state.recipes.some(recipe=>recipe.status==='confirmed'&&mergeSubmissionKey(recipe.a,recipe.b,recipe.result)===signature)){
+        state.recipes.push({id:state.nextId++,a:merge.a,b:merge.b,result:merge.result,status:'confirmed',createdAt:new Date().toISOString()});
       }
+      state.unverified=state.unverified.filter(item=>String(item.id)!==button.dataset.verifyLocal);
+      persist();renderRecipes();renderUnverified();toast('Merge verified');
+    }));
+    document.querySelectorAll('[data-reject-local]').forEach(button=>button.addEventListener('click',()=>{
+      state.unverified=state.unverified.filter(item=>String(item.id)!==button.dataset.rejectLocal);
+      persist();renderUnverified();toast('Merge rejected');
+    }));
+    document.querySelectorAll('[data-verify-suggestion]').forEach(button=>button.addEventListener('click',async()=>{
+      button.disabled=true;
+      const suggestion=pendingSuggestionRows.find(item=>String(item.id)===button.dataset.verifySuggestion);
+      if(!suggestion){await refreshUnverified();return;}
+      try{
+        const exists=state.recipes.some(recipe=>recipe.status==='confirmed'&&mergeSubmissionKey(recipe.a,recipe.b,recipe.result)===mergeSubmissionKey(suggestion.ingredient_a,suggestion.ingredient_b,suggestion.proposed_result));
+        if(exists){
+          const {error}=await cloudClient.from('notebook_suggestions').update({status:'approved'}).eq('id',suggestion.id).eq('notebook_id',cloudUser.id);
+          if(error)throw error;
+        }else{
+          const {error}=await cloudClient.rpc('approve_notebook_suggestion',{p_suggestion_id:suggestion.id});
+          if(error)throw error;
+        }
+        await onNotebookRealtime();await refreshUnverified();toast('Merge verified');
+      }catch(error){button.disabled=false;setCloudStatus('Verification failed: '+(error.message||'unknown error'));}
     }));
     document.querySelectorAll('[data-reject-suggestion]').forEach(button=>button.addEventListener('click',async()=>{
       button.disabled=true;
       const {error}=await cloudClient.from('notebook_suggestions').update({status:'rejected'}).eq('id',button.dataset.rejectSuggestion).eq('notebook_id',cloudUser.id);
       if(error){button.disabled=false;setCloudStatus('Rejection failed: '+error.message);return;}
-      await refreshSuggestions();
-      setCloudStatus('Suggestion rejected.');
+      await refreshUnverified();toast('Merge rejected');
     }));
   }
   function startOwnerRealtime(ownerId) {
     clearRealtimeChannels();
     realtimeChannel=cloudClient.channel('element-merge-notebook-'+ownerId)
       .on('postgres_changes',{event:'*',schema:'public',table:'recipe_notebooks',filter:'user_id=eq.'+ownerId},()=>{onNotebookRealtime().catch(error=>setCloudStatus('Live update failed: '+error.message));})
-      .on('postgres_changes',{event:'*',schema:'public',table:'notebook_suggestions',filter:'notebook_id=eq.'+ownerId},()=>{refreshSuggestions().catch(error=>setCloudStatus('Suggestion refresh failed: '+error.message));})
+      .on('postgres_changes',{event:'*',schema:'public',table:'notebook_suggestions',filter:'notebook_id=eq.'+ownerId},()=>{refreshUnverified().catch(error=>setCloudStatus('Unverified refresh failed: '+error.message));})
       .on('postgres_changes',{event:'*',schema:'public',table:'notebook_members',filter:'notebook_owner=eq.'+ownerId},()=>{refreshMembers().catch(error=>setCloudStatus('Member refresh failed: '+error.message));})
       .on('postgres_changes',{event:'*',schema:'public',table:'notebook_members',filter:'member_id=eq.'+cloudUser.id},()=>{queueCloudSession({user:cloudUser});})
       .subscribe(status=>{if(status==='SUBSCRIBED')setCloudStatus('Live updates connected · '+state.recipes.length+' recipes.');});
@@ -701,6 +794,7 @@ Fire</textarea>
     if (!session || !session.user) { handleSignedOut(); return; }
     const user=session.user;
     if (cloudUser && cloudUser.id===user.id && cloudRole==='owner' && cloudOwnerId===user.id) return;
+    if(cloudUser&&cloudUser.id!==user.id)pendingSuggestionRows=[];
     const previousRole=cloudRole;
     cloudUser=user;
     updateCloudButtons();
@@ -723,7 +817,7 @@ Fire</textarea>
         } else applyNotebookState(cloudNotebook);
       } else applyNotebookState(cloudNotebook);
       startOwnerRealtime(user.id);
-      await Promise.all([refreshMembers(),refreshSuggestions()]);
+      await Promise.all([refreshMembers(),refreshUnverified()]);
       setCloudStatus('Owner notebook loaded · Live sync is on.');
       return;
     }
@@ -741,13 +835,15 @@ Fire</textarea>
       pendingLocalMerge=false;
       applyNotebookState(row.notebook);
       startOwnerRealtime(cloudOwnerId);
-      setCloudStatus('Invited member · Read-only recipes and experiment submissions are enabled. Live sync is on.');
+      await refreshUnverified();
+      setCloudStatus('Invited member · Live sync is on.');
       return;
     }
 
     if (previousRole==='member') {
       cloudRole='local';
       cloudOwnerId=null;
+      pendingSuggestionRows=[];
       pendingLocalMerge=false;
       updateCloudButtons();
       startMembershipDiscovery(user.id);
@@ -756,6 +852,7 @@ Fire</textarea>
     }
     cloudRole='local';
     cloudOwnerId=null;
+    pendingSuggestionRows=[];
     updateCloudButtons();
     startMembershipDiscovery(user.id);
     setCloudStatus('Signed in · Waiting for a notebook invitation, or create your shared notebook.');
@@ -779,7 +876,7 @@ Fire</textarea>
       pendingLocalMerge=false;
       ownerDirty=false;
       startOwnerRealtime(cloudUser.id);
-      await Promise.all([refreshMembers(),refreshSuggestions()]);
+      await Promise.all([refreshMembers(),refreshUnverified()]);
       setCloudStatus('Shared notebook created · Live sync is on.');
     } catch(error) {
       cloudRole='local';
@@ -791,6 +888,16 @@ Fire</textarea>
   async function submitSuggestion(a,b,result) {
     if (cloudRole!=='member' || !cloudUser || !cloudOwnerId) throw new Error('Sign in with an invited account first.');
     if (a.length+b.length>MAX_PAIR_LENGTH) throw new Error('The combined ingredient-name length exceeds 50 characters.');
+    const signature=mergeSubmissionKey(a,b,result);
+    const alreadyKnown=[...state.recipes,...state.unverified,...pendingSuggestionRows].some(item=>
+      mergeSubmissionKey(item.a||item.ingredient_a,item.b||item.ingredient_b,item.result||item.proposed_result)===signature
+    );
+    if(alreadyKnown)throw new Error('That merge is already in the Recipe Book or Unverified Merges.');
+    const {data:existing,error:readError}=await cloudClient.from('notebook_suggestions')
+      .select('ingredient_a,ingredient_b,proposed_result').eq('notebook_id',cloudOwnerId).eq('status','experiment');
+    if(readError)throw readError;
+    if((existing||[]).some(item=>mergeSubmissionKey(item.ingredient_a,item.ingredient_b,item.proposed_result)===signature))
+      throw new Error('That merge is already in Unverified Merges.');
     const {error}=await cloudClient.from('notebook_suggestions').insert({
       notebook_id:cloudOwnerId,
       user_id:cloudUser.id,
@@ -800,12 +907,14 @@ Fire</textarea>
       status:'experiment'
     });
     if(error) throw error;
+    refreshUnverified().catch(error=>setCloudStatus('Unverified refresh failed: '+(error.message||'unknown error')));
   }
   function handleSignedOut() {
     clearRealtimeChannels();
     cloudUser=null;
     cloudOwnerId=null;
     cloudRole='local';
+    pendingSuggestionRows=[];
     ownerDirty=false;
     updateCloudButtons();
     setCloudStatus('Signed out · This device is using local storage.');
@@ -893,7 +1002,7 @@ Fire</textarea>
   }
   updateCloudButtons();
   initCloudSync();
-  updateStats();renderRecipes();updateSuggestionLength();
+  updateStats();renderRecipes();renderUnverified();updateMergeLength();updateSuggestionLength();
 })();
 </script>
 </body>
