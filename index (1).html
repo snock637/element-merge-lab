@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Element Merge Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--panel:#141923;--panel2:#1a2230;--line:#2b3545;--text:#e8edf5;--muted:#9aa8ba;--accent:#77b7ff;--good:#83d6a5;--warn:#f0c674;--bad:#ff8e8e}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172235 0,#0b0d12 55%);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:22px}.eyebrow{color:var(--accent);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:11px}.title{font-size:30px;line-height:1.1;margin:6px 0}.sub{color:var(--muted);max-width:720px}.pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--muted);font-size:12px;white-space:nowrap}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 16px}.tab,button{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 13px;border-radius:10px;cursor:pointer;font:inherit}.tab.active{background:#223b59;border-color:#41658b;color:#fff}button.primary{background:#24527f;border-color:#3979b7}button.danger{background:#3b2228;border-color:#71414a}button:disabled{opacity:.45;cursor:not-allowed}
+.panel{background:rgba(20,25,35,.94);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 12px 35px #0003}.panel h2{font-size:18px;margin:0 0 6px}.hint{font-size:13px;color:var(--muted);margin:0 0 14px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}label{font-size:13px;color:var(--muted)}input,textarea,select{width:100%;border:1px solid var(--line);background:#0d121b;color:var(--text);padding:10px 11px;border-radius:9px;font:inherit;outline:none}input:focus,textarea:focus,select:focus{border-color:var(--accent)}textarea{min-height:112px;resize:vertical}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{max-width:100%}.check{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}.check input{width:auto}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.stat{background:#0d121b;border:1px solid var(--line);border-radius:12px;padding:12px}.stat b{font-size:22px;display:block}.stat span{font-size:12px;color:var(--muted)}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:11px}table{border-collapse:collapse;width:100%;min-width:690px}th,td{text-align:left;padding:10px 11px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#101722;color:var(--muted);font-size:12px;position:sticky;top:0}td{font-size:13px}tr:last-child td{border-bottom:0}.element{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.status{font-size:11px;border-radius:999px;padding:3px 8px;border:1px solid var(--line);color:var(--good)}.status.test{color:var(--warn)}.empty{color:var(--muted);text-align:center;padding:22px}.candidate{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.candidate:last-child{border-bottom:0}.small{font-size:12px;color:var(--muted)}.hidden{display:none!important}.note{border-left:3px solid var(--accent);padding:8px 12px;background:#101a28;color:var(--muted);font-size:13px;margin-top:12px}.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#24364b;border:1px solid #49698b;border-radius:10px;padding:10px 15px;box-shadow:0 8px 30px #0008;display:none;z-index:5}
+@media(max-width:680px){.top{display:block}.pill{display:inline-block;margin-top:10px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.title{font-size:26px}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div><div class="eyebrow">Personal recipe notebook</div><h1 class="title">Element Merge Lab</h1><div class="sub">Track discoveries, preserve exact element names, and generate untested pairs. Nothing is autocorrected or case-normalized.</div></div>
+    <div class="pill">Offline · Saved in this browser</div>
+  </header>
+  <div class="stats">
+    <div class="stat"><b id="recipeCount">0</b><span>Saved recipes</span></div>
+    <div class="stat"><b id="elementCount">0</b><span>Distinct exact element names</span></div>
+    <div class="stat"><b id="testedCount">0</b><span>Distinct tested pairs</span></div>
+  </div>
+  <nav class="tabs" aria-label="Sections">
+    <button class="tab active" data-tab="recipes">Recipe book</button>
+    <button class="tab" data-tab="add">Add a merge</button>
+    <button class="tab" data-tab="candidates">Candidate generator</button>
+    <button class="tab" data-tab="inventory">Element inventory</button>
+    <button class="tab" data-tab="backup">Backup / restore</button>
+  </nav>
+
+  <section id="recipes" class="view">
+    <div class="panel">
+      <h2>Recipe book</h2><p class="hint">Search ingredients or results. Search can be case-sensitive; stored names are always exact.</p>
+      <div class="row" style="margin-bottom:12px">
+        <input id="recipeSearch" placeholder="Search recipes…" style="flex:1;min-width:190px">
+        <select id="statusFilter" style="width:auto"><option value="all">All statuses</option><option value="confirmed">Confirmed</option><option value="experiment">Experiment</option></select>
+        <label class="check"><input type="checkbox" id="caseSearch"> Case-sensitive search</label>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Ingredient A</th><th>Ingredient B</th><th>Result</th><th>Status</th><th></th></tr></thead><tbody id="recipeRows"></tbody></table></div>
+      <div id="recipeEmpty" class="empty hidden">No matching recipes yet.</div>
+      <div class="note">Merge order is treated as irrelevant when checking whether a pair has already been tested. Different capitalization, punctuation, apostrophes, and spaces remain different element names.</div>
+    </div>
+  </section>
+
+  <section id="add" class="view hidden">
+    <div class="panel">
+      <h2>Record a merge</h2><p class="hint">Enter each element exactly as it appears in the game. Leading spaces or apostrophes are preserved.</p>
+      <form id="recipeForm" class="grid">
+        <div class="field"><label for="ingredientA">Ingredient A</label><input id="ingredientA" autocomplete="off" required placeholder="e.g. Yang Mills"></div>
+        <div class="field"><label for="ingredientB">Ingredient B</label><input id="ingredientB" autocomplete="off" required placeholder="e.g. Mass Gap"></div>
+        <div class="field full"><label for="mergeResult">Result element</label><input id="mergeResult" autocomplete="off" required placeholder="Exact result name"></div>
+        <div class="field"><label for="recipeStatus">Record type</label><select id="recipeStatus"><option value="confirmed">Confirmed result</option><option value="experiment">Experiment / uncertain</option></select></div>
+        <div class="field"><label>Combined ingredient-name length</label><input id="lengthPreview" readonly value="0 / 50"></div>
+        <div class="field full"><div class="row"><button class="primary" type="submit">Save merge</button><button type="button" id="clearRecipe">Clear fields</button></div><div class="small" id="lengthMessage">The 50-character check counts both ingredient names, not the plus sign.</div></div>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Paste many merges at once</h2>
+      <p class="hint">Paste one recipe per line in the format <span class="element">Ingredient A + Ingredient B = Result</span>. This keeps exact spelling, capitalization and punctuation. Lines that do not match are reported, not silently corrected.</p>
+      <div class="field"><label for="bulkRecipes">Recipe batch</label><textarea id="bulkRecipes" spellcheck="false" style="min-height:260px">Eight Hundred + Cybertronian War = The Great War
+Coney Island + Four Hundred = Cyclone
+Eight Hundred + Hotdog Stand = Coney Island
+Four Hundred + Space Emergency Kit = Star
+Firestorm + Demon Slayer = Rengoku
+Blood Red Sea + Demon Slayer Bloom = Crimson Tide
+Blazing + Mammoth Dragon = Firestorm
+Supernova Remnant + Floral h = Planetary Nebula
+SNR 1987A + Sand Bunny = Supernova Remnant
+Supernova Remnant + Shadow Lava = SNR 1987A
+Nitro Cold Brew + Porky Pig = Looney Tunes
+Nitro Cold Brew + Surfing Buddha = Alchemy
+Coffee Shop + Rainbow Snowcone = Snoffee
+Cafe + Alola Electric Pokémon = Pikachu
+Dino Bite + Dino Bite = Dino Bite
+Undead Fruit + Railway Restaurant = Zombie Apple
+Dark Arts Cuisine + Kaiju Slam = Blackout
+MCU + Charity = Philanthropy
+SQL Injection Attack + Power of Spacetime = Exploit
+Steamophobia + GIANT HOTDOG = Vaporphobia
+Hellmas Tree + Fire Beast = Blaze
+Hot Tomb + Lava Letter = Lava Letter
+Watermelon + Spiritual Discipline = Fasting
+Watermelon + Taboo = Tabuwa
+Rock n Roll + Rock n Roll = Rock N Roll
+Penguin Bat + Fire Tornado = Pyropenguinado
+Dinosaur Extinction + Toxic Award = Killer
+Suspense + Ceramic Pepe = Pepega
+Ancient Warning + JavaLava Seal = Lava
+Godzilla Statue + Scalar Product = Nuclear Energy
+Monster Figure + Trap = Trap Monster
+Apple of Discord + Fish Notification = Apple Notification
+Phonograph + Crypto Winter = CryptoPhono
+Pyrophone + Dating = Matchmaking
+Pyrophone + Chat Memory = Phonograph
+Iota Carotene + Iota Carotene = Iota Carotene
+Lava Horse + March 14th = Pi Day
+Medical Condition + Limnic Eruption = Eruption
+Twilight Saga + Lava Sale = Lava Twilight
+Witching Hour + Jellyfire = Noctilucent
+Spock Horn + Freddy Krueger = Vulcan Voorhees
+Lava Car + Stepchild = Tuff
+Lava Horse + Taclava Eggs = Lavahorse
+Blood of the Pharaohs + Hibiscus = Karkade
+Blood of the Pharaohs + Haunted Photos = Spirit Photography
+Bloody Omelette + Giga Impact = Explosion
+Giga Impact + Yokai Blast = Dragon Pulse
+Pyrokinetic + Bloody Omelette = Pyrokinesis
+Zombie Physics + Inferno Stew = Thermodynamics
+Magma Mech + Hellfire Tattoo = Pyrokinetic
+Danish Krone + Giga Impact = DKI
+Calavera + Rex Tune = Calaveras Rex
+RAGE + Hell Train = Inferno
+RAGE + Steamophobia = Pyrophobia
+Ice Resurfacer + Calavera = Zamboni
+Magma Ranger + Checkmate Z = Blaze
+Infernal Beast + Thromboembolic Chain Reaction = Thromboflame
+Flame of the King + Demonic Tattoo = Hellfire Tattoo
+Checkmate Sushi + Sum Result = Check
+Flame Pickaxe + Royal Emergency = Flame of the King
+Wishful Thinking + Geyser Kraken = Mythical
+Calico Jack + Royal Emergency = Mayday
+Cryoburn + Firebrand = Firebrand
+Cryoburn + Blood and Thunder = Pyrokinetic
+Alchemist's Suitcase + Calico Jack = Pirate's Treasure
+Alchemist's Suitcase + MerNebula = Alchemy
+Singe + Yellow Journalism in Space = Yellow Singe
+Banquet Snake + Tragic Titan = Scorpio
+Postcard + Yang-Mills Egg Rave = Yang-Mills Egg Rave Postcard
+Spock Skunk Mythical + Flame Arrow = Flame Arrow
+Railway Restaurant + Blood Harmony = Dining Car
+Space Ninja Farmer + Fatality = Killer Crop
+Fire Z + Ragequit = Pyroquit
+Red Sea Atlas + JavaLava Seal = Volcanic Sea Map
+Leo Sashimi Weirdo + Zombie Calculus = Brain
+Pyrotherapy + Knight's Heat = Heat
+Pepperjack + PlayStation 5 = Cheese
+Crème Anglaise + Ice Cream N = Custard
+Newton's Law of Motion + Mechanical Undead = Zombie Physics
+Inferno Shuffle + Child = Inferno Shuffle
+Heat Wave + Child = Heatstroke
+Dante's Inferno + Shuffle = Inferno Shuffle
+Kaiju Inferno + Chick = Phoenix
+Gravity + Ghost Pepper = Ghost Pepper
+Lava Farmer + Shuffle = Pyroclast
+Space Baloney + Newton's Law of Motion = Gravity
+Anemia + Freddy Krueger = Nightmare Anemia
+Jägerbomb + Lava Statue = Lava Bomb
+Jägerbomb + Alien Candy = Jägerbombs from Outer Space
+Fatality + Dark Ink Desert = Death Valley
+Flower Bomb + Infernal Gold = Pyroblast
+Cursed Tableware + Necrospore = Blood
+Tension Headache + Filipino Child = Stress
+Phoenix + Liberty Enigma = Phoenix Enigma
+Jersey Devil + Oven Mitt = Hellfire
+Flower of Fire + Simulated Reality = Phoenix
+Flower of Fire + Tears of Fire = Lava
+Baptism By Fire + Nuclear Waste = Nuclear Baptism
+Baptism By Fire + Ember Shower = Scorched Deluge
+Cut + Charizard Champion = Giga Impact</textarea></div>
+      <div class="row" style="margin-top:10px"><label class="check"><input type="checkbox" id="bulkAsExperiment"> Save these as experiments</label><button class="primary" type="button" id="bulkSave">Add all valid merges</button><button type="button" id="bulkClear">Clear batch</button><span class="small" id="bulkSummary"></span></div>
+      <div class="note">For confirmed merges, a new result replaces the previous confirmed result for that ingredient pair. Experiments are kept separately and never replace confirmed results. Ingredient order is treated as equivalent. The 50-character limit is checked for each pair.</div>
+    </div>
+  </section>
+
+  <section id="candidates" class="view hidden">
+    <div class="panel">
+      <h2>Candidate-pair generator</h2><p class="hint">Choose exact element names from your inventory. The generator skips already-tested pairs and reversed duplicates.</p>
+      <div class="field"><label for="candidateTarget">Research target / notes (optional)</label><input id="candidateTarget" placeholder="e.g. Yang Mills and Mass Gap"></div>
+      <div class="field" style="margin-top:12px"><label for="candidateNames">Elements to combine (one exact name per line)</label><textarea id="candidateNames" spellcheck="false"></textarea></div>
+      <div class="row" style="margin-top:10px"><button class="primary" id="generatePairs">Generate untested pairs</button><button id="copyPairs" disabled>Copy generated pairs</button><span class="small" id="candidateSummary"></span></div>
+      <div id="candidateList" style="margin-top:12px"></div>
+      <div class="note">Pairs exceeding 50 combined characters are excluded. The tool does not guess results; use “Add a merge” after testing a pair in-game.</div>
+    </div>
+  </section>
+
+  <section id="inventory" class="view hidden">
+    <div class="panel">
+      <h2>Element inventory</h2><p class="hint">One element per line. Exact duplicates are ignored, but `Space`, `'Space`, `space`, and ` Space` are separate entries.</p>
+      <div class="field"><label for="inventoryNames">Your elements</label><textarea id="inventoryNames" spellcheck="false"></textarea></div>
+      <div class="row" style="margin-top:10px"><button class="primary" id="saveInventory">Save inventory</button><button id="loadInventoryFromRecipes">Add names from recipe book</button><span class="small" id="inventorySummary"></span></div>
+    </div>
+  </section>
+
+  <section id="backup" class="view hidden">
+    <div class="panel">
+      <h2>Backup and restore</h2><p class="hint">Export your recipes and inventory as JSON so you can move them to another device or browser.</p>
+      <div class="row"><button class="primary" id="exportData">Download backup</button><button id="copyBackup">Copy backup JSON</button><label for="importFile" class="tab" style="display:inline-block">Import backup</label><input id="importFile" type="file" accept="application/json" class="hidden"></div>
+      <div class="note">This notebook stores data in your browser on this device. Export a backup regularly; clearing browser data may erase the local copy.</div>
+      <div class="row" style="margin-top:14px"><button class="danger" id="resetData">Reset notebook to starter data</button></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+  'use strict';
+  const STORE_KEY = 'element-merge-lab-v1';
+  const MAX_PAIR_LENGTH = 50;
+  const starterRecipes = [
+    ['Yang Mills Mass Gap','Yang Mills Will Prepend I Will','Yang-Mills Theory','confirmed'],
+    ['Yang-Mills Theory','Higgs Mechanism','Quantum Field Theory','confirmed'],
+    ['Gauge Theory','Dark Matter','Gravitational Interaction','confirmed'],
+    ['Mass Gap','Quantum Field Theory','Higgs Mechanism','confirmed'],
+    ['Higgs Mechanism','Gauge Theory','Yang-Mills Theory','confirmed'],
+    ['Yang-Mills','Quantum Field Theory','Gauge Theory','confirmed'],
+    ['Mass Gap','Gauge','Planck Length','confirmed'],
+    ['Yang-Mills','Higgs Mechanism','Gauge Theory','confirmed'],
+    ['Appendix','Mass Gap','Higgs Mechanism','confirmed'],
+    ['Appendix','AND','AND Appendix','confirmed'],
+    ['Appendix','And','Document','confirmed'],
+    ['Appendix','and','AndAppendix','confirmed'],
+    ['Remove Prefix','Prepend','Replace','confirmed'],
+    ['and','Infix','Conjunction','confirmed'],
+    ['Conjunction','Substring','Intersection','confirmed'],
+    ['Conjunction','Infix','Conjunction Infix','confirmed'],
+    ['Conjunction','Replace','Replacement Conjunction','confirmed'],
+    ['Conjunction','Split','Disjunction','confirmed'],
+    ['Intersection','Replace','Overwrite','confirmed'],
+    ['Intersection','Infix','Interfix','confirmed'],
+    ['Interfix','Replace','Connector','confirmed'],
+    ['Interfix','Between','Median','confirmed'],
+    ['Between','String','Knot','confirmed'],
+    ['Interfix','String','Concatenation','confirmed'],
+    ['Conjunction','Interfix','And','confirmed'],
+    ['Between','Conjunction','And','confirmed'],
+    ['Transfix','Replace','Fix','confirmed'],
+    ['Transfix','Between','Intermediate','confirmed'],
+    ['Transfix','Concatenation','Intercalation','confirmed'],
+    ['Transfix','String','Knot','confirmed'],
+    ['Transfix','and','Transfixion','confirmed'],
+    ['Transfix','And','And','confirmed'],
+    ['Transfix','AND','Interfix','confirmed'],
+    ['Transfixion','Substring','Intersection','confirmed'],
+    ['Fix','Between','Repair','confirmed'],
+    ['Repair','Concatenation','Mend','confirmed'],
+    ['Mend','Conjunction','Join','confirmed'],
+    ['Mend','Substring','Edit','confirmed'],
+    ['Node','Interfix','Edge','confirmed'],
+    ['Node','Between','Vertex','confirmed'],
+    ['Node','Conjunction','AND','confirmed'],
+    ['Junction','Interfix','Connector','confirmed'],
+    ['Junction','Concatenation','Intersection','confirmed'],
+    ['Junction','Between','Interface','confirmed'],
+    ['Junction','Substring','Intersection','confirmed'],
+    ['Junction','String','Node','confirmed'],
+    ['String','Removal','Substring','confirmed'],
+    ['Space','JJ','Spacecraft','confirmed'],
+    ["'Space",'JJ','Vacuum','confirmed']
+  ];
+  const starterInventory = [
+    'Yang Mills','Mass Gap','and','AND','And','Yang','Mills','Mass','Gap',
+    'Prefix','Suffix','Remove First','Remove Last','Infix','Append','Prepend',
+    'Replace','String','Substring','Conjunction','Interfix','Between','Concatenation',
+    'Space',"'Space",'JJ'
+  ];
+  let state = loadState();
+  let generated = [];
+  const $ = id => document.getElementById(id);
+  function freshState(){ return {recipes: starterRecipes.map((r,i)=>({id:i+1,a:r[0],b:r[1],result:r[2],status:r[3],createdAt:new Date().toISOString()})), inventory:[...starterInventory], nextId:starterRecipes.length+1}; }
+  function loadState(){ try { const raw=localStorage.getItem(STORE_KEY); if(raw){const parsed=JSON.parse(raw); if(Array.isArray(parsed.recipes)&&Array.isArray(parsed.inventory)) return parsed;} } catch(e){} return freshState(); }
+  function persist(){ localStorage.setItem(STORE_KEY,JSON.stringify(state)); updateStats(); }
+  function exactPairKey(a,b){ return a < b ? JSON.stringify([a,b]) : JSON.stringify([b,a]); }
+  function htmlEscape(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.timer); toast.timer=setTimeout(()=>t.style.display='none',2200); }
+  function updateStats(){
+    $('recipeCount').textContent=state.recipes.length;
+    const names=new Set(state.inventory); state.recipes.forEach(r=>{names.add(r.a);names.add(r.b);names.add(r.result)});
+    $('elementCount').textContent=names.size;
+    $('testedCount').textContent=new Set(state.recipes.map(r=>exactPairKey(r.a,r.b))).size;
+  }
+  function showTab(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); if(tab==='recipes')renderRecipes();}
+  document.querySelectorAll('.tab[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+  function renderRecipes(){
+    const q=$('recipeSearch').value; const sensitive=$('caseSearch').checked; const filter=$('statusFilter').value;
+    const rows=state.recipes.filter(r=>{
+      if(filter!=='all'&&r.status!==filter)return false;
+      const hay=[r.a,r.b,r.result].join('\n');
+      return !q || (sensitive?hay.includes(q):hay.toLocaleLowerCase().includes(q.toLocaleLowerCase()));
+    }).slice().reverse();
+    $('recipeRows').innerHTML=rows.map(r=>`<tr><td class="element">${htmlEscape(r.a)}</td><td class="element">${htmlEscape(r.b)}</td><td class="element">${htmlEscape(r.result)}</td><td><span class="status ${r.status==='experiment'?'test':''}">${r.status==='experiment'?'Experiment':'Confirmed'}</span></td><td><button class="danger" data-delete="${r.id}" aria-label="Delete recipe">Delete</button></td></tr>`).join('');
+    $('recipeEmpty').classList.toggle('hidden',rows.length!==0);
+    document.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>{state.recipes=state.recipes.filter(r=>r.id!==Number(b.dataset.delete));persist();renderRecipes();toast('Recipe deleted');}));
+  }
+  $('recipeSearch').addEventListener('input',renderRecipes);$('caseSearch').addEventListener('change',renderRecipes);$('statusFilter').addEventListener('change',renderRecipes);
+  function updateLength(){const a=$('ingredientA').value,b=$('ingredientB').value,n=a.length+b.length;$('lengthPreview').value=`${n} / ${MAX_PAIR_LENGTH}`;$('lengthMessage').textContent=n>MAX_PAIR_LENGTH?'Too long: reduce the combined ingredient-name length to 50 characters or fewer.':'Within the 50-character combined-name limit.';$('lengthMessage').style.color=n>MAX_PAIR_LENGTH?'var(--bad)':'var(--muted)';}
+  ['ingredientA','ingredientB'].forEach(id=>$(id).addEventListener('input',updateLength));
+  $('recipeForm').addEventListener('submit',e=>{e.preventDefault();const a=$('ingredientA').value,b=$('ingredientB').value,result=$('mergeResult').value,status=$('recipeStatus').value;if(a.length+b.length>MAX_PAIR_LENGTH){toast('Pair exceeds 50 characters');return;}const pair=exactPairKey(a,b);if(status==='confirmed'){const old=state.recipes.find(r=>r.status==='confirmed'&&exactPairKey(r.a,r.b)===pair);if(old){if(old.result===result){toast('That confirmed result is already saved');return;}old.a=a;old.b=b;old.result=result;old.createdAt=new Date().toISOString();}else{state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});}}else{const duplicate=state.recipes.some(r=>r.status==='experiment'&&exactPairKey(r.a,r.b)===pair&&r.result===result);if(duplicate){toast('That experiment is already saved');return;}state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});}[a,b,result].forEach(x=>{if(!state.inventory.includes(x))state.inventory.push(x)});persist();e.target.reset();updateLength();toast(status==='experiment'?'Experiment saved separately':'Confirmed result saved');showTab('recipes');});
+  $('clearRecipe').addEventListener('click',()=>{$('recipeForm').reset();updateLength();});
+  $('bulkSave').addEventListener('click',()=>{
+    const lines=$('bulkRecipes').value.split(/\r?\n/); let added=0,updated=0,duplicates=0,tooLong=0,invalid=[];
+    const status=$('bulkAsExperiment').checked?'experiment':'confirmed';
+    for(let i=0;i<lines.length;i++){const line=lines[i];if(line.length===0)continue;const m=line.match(/^(.+?) \+ (.+?) = (.*)$/);if(!m){invalid.push(i+1);continue;}const a=m[1],b=m[2],result=m[3];if(a.length+b.length>MAX_PAIR_LENGTH){tooLong++;continue;}const pair=exactPairKey(a,b);if(status==='confirmed'){const old=state.recipes.find(r=>r.status==='confirmed'&&exactPairKey(r.a,r.b)===pair);if(old){if(old.result===result){duplicates++;continue;}old.a=a;old.b=b;old.result=result;old.createdAt=new Date().toISOString();updated++;}else{state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});added++;}}else{const duplicate=state.recipes.some(r=>r.status==='experiment'&&exactPairKey(r.a,r.b)===pair&&r.result===result);if(duplicate){duplicates++;continue;}state.recipes.push({id:state.nextId++,a,b,result,status,createdAt:new Date().toISOString()});added++;}[a,b,result].forEach(x=>{if(!state.inventory.includes(x))state.inventory.push(x)});}
+    persist();renderRecipes();$('inventoryNames').value=state.inventory.join('\n');$('candidateNames').value=state.inventory.join('\n');
+    $('bulkSummary').textContent=`Added ${added}; updated ${updated} confirmed results; skipped ${duplicates} duplicates; ${tooLong} over 50 chars; ${invalid.length} invalid lines${invalid.length?' (line '+invalid.slice(0,12).join(', ')+(invalid.length>12?', …':'')+')':''}.`;
+    toast(`Added ${added} merges`);
+  });
+  $('bulkClear').addEventListener('click',()=>{$('bulkRecipes').value='';$('bulkSummary').textContent='Batch cleared.';});
+  $('inventoryNames').value=state.inventory.join('\n');
+  $('saveInventory').addEventListener('click',()=>{const vals=$('inventoryNames').value.split('\n').filter(x=>x.length>0);state.inventory=[...new Set(vals)];persist();$('inventorySummary').textContent=`Saved ${state.inventory.length} exact element names.`;toast('Inventory saved');});
+  $('loadInventoryFromRecipes').addEventListener('click',()=>{const all=[...state.inventory];state.recipes.forEach(r=>[r.a,r.b,r.result].forEach(x=>{if(!all.includes(x))all.push(x)}));state.inventory=all;$('inventoryNames').value=all.join('\n');persist();$('inventorySummary').textContent=`Added names from recipes; ${all.length} total.`;});
+  $('candidateNames').value=state.inventory.join('\n');
+  $('generatePairs').addEventListener('click',()=>{
+    const names=[...new Set($('candidateNames').value.split('\n').filter(x=>x.length>0))];
+    const tested=new Set(state.recipes.map(r=>exactPairKey(r.a,r.b)));generated=[];
+    for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
+      const a=names[i],b=names[j]; if(a.length+b.length>MAX_PAIR_LENGTH)continue;
+      if(tested.has(exactPairKey(a,b)))continue;
+      generated.push({a,b});
+    }
+    $('candidateSummary').textContent=`${generated.length} untested pairs from ${names.length} exact names.`;
+    $('copyPairs').disabled=generated.length===0;
+    $('candidateList').innerHTML=generated.length?generated.slice(0,500).map((p,i)=>`<div class="candidate"><div><span class="element">${htmlEscape(p.a)}</span><span class="small"> + </span><span class="element">${htmlEscape(p.b)}</span><div class="small">${p.a.length+p.b.length} / 50 characters</div></div><button data-copy="${i}">Copy pair</button></div>`).join('')+(generated.length>500?`<p class="small">Showing first 500 of ${generated.length}. Copy all to get the full list.</p>`:''):'<div class="empty">No untested pairs fit the 50-character limit.</div>';
+    document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{const p=generated[Number(b.dataset.copy)];copyText(`${p.a} | ${p.b}`);}));
+  });
+  $('copyPairs').addEventListener('click',()=>copyText(generated.map(p=>`${p.a} | ${p.b}`).join('\n')));
+  function getBackup(){return JSON.stringify({format:'Element Merge Lab backup',version:1,exportedAt:new Date().toISOString(),recipes:state.recipes,inventory:state.inventory,nextId:state.nextId},null,2);}
+  function copyText(text){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(()=>toast('Copied')).catch(()=>fallbackCopy(text));else fallbackCopy(text);}
+  function fallbackCopy(text){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Copied');}catch(e){toast('Copy unavailable; use Download backup');}ta.remove();}
+  $('exportData').addEventListener('click',()=>{const blob=new Blob([getBackup()],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='element-merge-lab-backup.json';a.click();URL.revokeObjectURL(url);});
+  $('copyBackup').addEventListener('click',()=>copyText(getBackup()));
+  $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data.recipes)||!Array.isArray(data.inventory))throw new Error('Invalid backup');state={recipes:data.recipes,inventory:data.inventory,nextId:Number(data.nextId)||data.recipes.length+1};persist();$('inventoryNames').value=state.inventory.join('\n');$('candidateNames').value=state.inventory.join('\n');renderRecipes();toast('Backup imported');}catch(err){toast('Could not import that backup');}e.target.value='';});
+  $('resetData').addEventListener('click',()=>{if(confirm('Reset this notebook to the starter recipes? Your current local data will be replaced.')){state=freshState();persist();$('inventoryNames').value=state.inventory.join('\n');$('candidateNames').value=state.inventory.join('\n');renderRecipes();toast('Starter data restored');}});
+  updateStats();renderRecipes();updateLength();
+})();
+</script>
+</body>
+</html>
