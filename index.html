@@ -344,10 +344,8 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       return sensitive?item.name.includes(query):item.name.toLocaleLowerCase().includes(query.toLocaleLowerCase());
     });
     matches.sort((left,right)=>{
-      if(sortMode==='owned'){
-        const gotOrder=Number(ownedElements.has(right.name))-Number(ownedElements.has(left.name));
-        if(gotOrder)return gotOrder;
-      }
+      const gotOrder=Number(ownedElements.has(right.name))-Number(ownedElements.has(left.name));
+      if(gotOrder)return gotOrder;
       if(sortMode==='used')return right.rows.length-left.rows.length||compareAlphabeticalName(left.name,right.name);
       return compareAlphabeticalName(left.name,right.name);
     });
