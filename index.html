@@ -294,9 +294,11 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   function recipeHasSpecialName(recipe){return ![recipe.a,recipe.b,recipe.result].every(isOrdinarySortName);}
   function updateStats(){
     $('recipeCount').textContent=state.recipes.length;
-    const names=new Set(); state.recipes.forEach(r=>{names.add(r.a);names.add(r.b);names.add(r.result)});
+    const rows=getElementSourceRows();
+    const names=new Set();
+    rows.forEach(r=>{names.add(r.a);names.add(r.b);names.add(r.result)});
     $('elementCount').textContent=names.size;
-    $('testedCount').textContent=new Set(state.recipes.map(r=>exactPairKey(r.a,r.b))).size;
+    $('testedCount').textContent=new Set(rows.map(r=>exactPairKey(r.a,r.b))).size;
   }
   let selectedElementName = null;
   function getElementSourceRows(){
@@ -846,6 +848,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       }
       pendingSuggestionRows=allRows;
     }
+    updateStats();
     renderUnverified();
     if(document.querySelector('#elements.view:not(.hidden)'))renderElements();
   }
