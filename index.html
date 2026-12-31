@@ -90,8 +90,11 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
         <label class="check"><input type="checkbox" id="elementCase"> Case-sensitive</label>
         <select id="elementSort" aria-label="Sort elements" style="width:auto">
           <option value="alphabetical">A–Z</option>
+          <option value="reverseAlphabetical">Z–A</option>
           <option value="used">Most recipes</option>
+          <option value="leastUsed">Least recipes</option>
           <option value="shortest">Shortest to longest</option>
+          <option value="longest">Longest to shortest</option>
         </select>
         <select id="elementFilter" aria-label="Filter elements" style="width:auto">
           <option value="all">All elements</option>
@@ -347,7 +350,10 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       const gotOrder=Number(ownedElements.has(right.name))-Number(ownedElements.has(left.name));
       if(gotOrder)return gotOrder;
       if(sortMode==='used')return right.rows.length-left.rows.length||compareAlphabeticalName(left.name,right.name);
+      if(sortMode==='leastUsed')return left.rows.length-right.rows.length||compareAlphabeticalName(left.name,right.name);
       if(sortMode==='shortest')return recipeCharacterCount(left.name)-recipeCharacterCount(right.name)||compareAlphabeticalName(left.name,right.name);
+      if(sortMode==='longest')return recipeCharacterCount(right.name)-recipeCharacterCount(left.name)||compareAlphabeticalName(left.name,right.name);
+      if(sortMode==='reverseAlphabetical')return -compareAlphabeticalName(left.name,right.name);
       return compareAlphabeticalName(left.name,right.name);
     });
     $('elementSummary').textContent=matches.length+' of '+all.length+' exact element names · '+ownedElements.size+' marked got';
