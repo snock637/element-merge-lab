@@ -13,6 +13,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
 .tablewrap{overflow:auto;border:1px solid var(--line);border-radius:11px}table{border-collapse:collapse;width:100%;min-width:690px}th,td{text-align:left;padding:10px 11px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#101722;color:var(--muted);font-size:12px;position:sticky;top:0}td{font-size:13px}tr:last-child td{border-bottom:0}.element{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.status{font-size:11px;border-radius:999px;padding:3px 8px;border:1px solid var(--line);color:var(--good)}.status.test{color:var(--warn)}.empty{color:var(--muted);text-align:center;padding:22px}.candidate{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.candidate:last-child{border-bottom:0}.small{font-size:12px;color:var(--muted)}.hidden{display:none!important}.note{border-left:3px solid var(--accent);padding:8px 12px;background:#101a28;color:var(--muted);font-size:13px;margin-top:12px}.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#24364b;border:1px solid #49698b;border-radius:10px;padding:10px 15px;box-shadow:0 8px 30px #0008;display:none;z-index:5}
 @media(max-width:680px){.top{display:block}.pill{display:inline-block;margin-top:10px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.title{font-size:26px}}
 .autocomplete{position:relative}.autocomplete-list{position:absolute;z-index:20;top:calc(100% + 4px);left:0;right:0;max-height:250px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 28px #0008}.autocomplete-option{display:block;width:100%;padding:9px 11px;border:0;border-radius:0;background:transparent;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}.autocomplete-option:hover,.autocomplete-option:focus{background:var(--panel2);outline:none}
+.element-search-list{display:grid;gap:7px;margin-top:12px}.element-index-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left}.element-index-row .element{flex:1}.element-index-count{font-size:12px;color:var(--muted);white-space:nowrap}.element-detail-row{padding:10px 0;border-bottom:1px solid var(--line)}.element-detail-row:last-child{border-bottom:0}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -52,6 +53,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   </div>
   <nav class="tabs" aria-label="Sections">
     <button class="tab active" data-tab="recipes">Recipe book</button>
+    <button class="tab" data-tab="elements">Elements</button>
     <button class="tab" data-tab="unverified">Unverified Merges</button>
     <button class="tab" id="bulkTab" data-tab="add">Merge batch</button>
     <button class="tab" data-tab="candidates">Candidate generator</button>
@@ -77,6 +79,28 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       </div>
       <div class="tablewrap"><table><thead><tr><th>Ingredient A</th><th>Ingredient B</th><th>Result</th><th>Status</th><th></th></tr></thead><tbody id="recipeRows"></tbody></table></div>
       <div id="recipeEmpty" class="empty hidden">No matching recipes yet.</div>
+    </div>
+  </section>
+
+  <section id="elements" class="view hidden">
+    <div class="panel">
+      <h2>Elements</h2>
+      <div class="row" style="margin-bottom:12px">
+        <input id="elementSearch" placeholder="Find any element…" autocomplete="off" style="flex:1;min-width:190px">
+        <label class="check"><input type="checkbox" id="elementCase"> Case-sensitive</label>
+        <select id="elementSort" aria-label="Sort elements" style="width:auto">
+          <option value="alphabetical">A–Z</option>
+          <option value="used">Most recipes</option>
+        </select>
+      </div>
+      <div class="small" id="elementSummary"></div>
+      <div id="elementList" class="element-search-list"></div>
+      <div id="elementEmpty" class="empty hidden">No matching elements.</div>
+    </div>
+    <div class="panel hidden" id="elementDetailPanel">
+      <h2 id="elementDetailTitle" class="element"></h2>
+      <div class="small" id="elementDetailSummary"></div>
+      <div id="elementDetailRows"></div>
     </div>
   </section>
 
@@ -191,7 +215,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   const $ = id => document.getElementById(id);
   function freshState(){ return {recipes: starterRecipes.map((r,i)=>({id:i+1,a:r[0],b:r[1],result:r[2],status:r[3],createdAt:new Date().toISOString()})), unverified:[], nextId:starterRecipes.length+1}; }
   function loadState(){ try { const raw=localStorage.getItem(STORE_KEY); if(raw){const parsed=JSON.parse(raw); if(Array.isArray(parsed.recipes)){const recipes=parsed.recipes.map(r=>({...r}));const unverified=Array.isArray(parsed.unverified)?parsed.unverified.map(r=>({...r})):[];const maxId=recipes.reduce((max,r)=>Math.max(max,Number(r.id)||0),0);return {recipes,unverified,nextId:Math.max(Number(parsed.nextId)||1,maxId+1)};} } } catch(e){} return freshState(); }
-  function persist(){ localStorage.setItem(STORE_KEY,JSON.stringify(state)); updateStats(); }
+  function persist(){ localStorage.setItem(STORE_KEY,JSON.stringify(state)); updateStats(); if(document.querySelector('#elements.view:not(.hidden)'))renderElements(); }
   function exactPairKey(a,b){ return a < b ? JSON.stringify([a,b]) : JSON.stringify([b,a]); }
   function mergeSubmissionKey(a,b,result){return exactPairKey(a,b);}
   function makeUnverifiedId(){return 'local-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
@@ -253,7 +277,62 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     $('elementCount').textContent=names.size;
     $('testedCount').textContent=new Set(state.recipes.map(r=>exactPairKey(r.a,r.b))).size;
   }
-  function showTab(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); if(tab==='recipes')renderRecipes();}
+  let selectedElementName = null;
+  function getElementSourceRows(){
+    const localUnverified=state.unverified.map(row=>({...row,status:'unverified'}));
+    const remoteUnverified=pendingSuggestionRows.map(row=>({a:row.ingredient_a,b:row.ingredient_b,result:row.proposed_result,status:'unverified'}));
+    return [...state.recipes,...localUnverified,...remoteUnverified]
+      .filter(row=>typeof row.a==='string'&&typeof row.b==='string'&&typeof row.result==='string');
+  }
+  function collectElementIndex(){
+    const index=new Map();
+    for(const recipe of getElementSourceRows()){
+      const names=new Set([recipe.a,recipe.b,recipe.result]);
+      for(const name of names){
+        if(!name)continue;
+        if(!index.has(name))index.set(name,{name,rows:[]});
+        index.get(name).rows.push(recipe);
+      }
+    }
+    return [...index.values()];
+  }
+  function renderElements(){
+    const query=$('elementSearch').value;
+    const sensitive=$('elementCase').checked;
+    const sortMode=$('elementSort').value;
+    const all=collectElementIndex();
+    const matches=all.filter(item=>{
+      if(!query)return true;
+      return sensitive?item.name.includes(query):item.name.toLocaleLowerCase().includes(query.toLocaleLowerCase());
+    });
+    matches.sort((left,right)=>sortMode==='used'
+      ? right.rows.length-left.rows.length||compareAlphabeticalName(left.name,right.name)
+      : compareAlphabeticalName(left.name,right.name));
+    $('elementSummary').textContent=matches.length+' of '+all.length+' exact element names';
+    $('elementList').innerHTML=matches.map(item=>
+      '<button type="button" class="element-index-row" data-element-name="'+htmlEscape(item.name)+'"><span class="element">'+htmlEscape(item.name)+'</span><span class="element-index-count">'+item.rows.length+' recipes</span></button>'
+    ).join('');
+    $('elementEmpty').classList.toggle('hidden',matches.length!==0);
+    const selected=all.find(item=>item.name===selectedElementName);
+    $('elementDetailPanel').classList.toggle('hidden',!selected);
+    if(selected){
+      $('elementDetailTitle').textContent=selected.name;
+      $('elementDetailSummary').textContent=selected.rows.length+' recipes';
+      $('elementDetailRows').innerHTML=selected.rows.map(recipe=>
+        '<div class="element-detail-row"><span class="element">'+htmlEscape(recipe.a)+'</span> + <span class="element">'+htmlEscape(recipe.b)+'</span> = <b class="element">'+htmlEscape(recipe.result)+'</b><div class="small">'+(recipe.status==='confirmed'?'Confirmed':recipe.status==='experiment'?'Experiment':'Unverified')+'</div></div>'
+      ).join('');
+    }
+  }
+  $('elementSearch').addEventListener('input',renderElements);
+  $('elementCase').addEventListener('change',renderElements);
+  $('elementSort').addEventListener('change',renderElements);
+  $('elementList').addEventListener('click',event=>{
+    const button=event.target.closest('[data-element-name]');
+    if(!button)return;
+    selectedElementName=button.dataset.elementName;
+    renderElements();
+  });
+  function showTab(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); if(tab==='recipes')renderRecipes(); if(tab==='elements')renderElements();}
   document.querySelectorAll('.tab[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
   function renderRecipes(){
     const q=$('recipeSearch').value; const sensitive=$('caseSearch').checked; const filter=$('statusFilter').value; const sortMode=$('recipeSort').value;
@@ -444,7 +523,8 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   function renderTargetSuggestions(){
     const query=$('pathTarget').value;
     if(query.length===0){hideTargetSuggestions();return;}
-    const matches=getTargetSuggestions(query,state.recipes);
+    const suggestionRows=getElementSourceRows();
+    const matches=getTargetSuggestions(query,suggestionRows);
     if(matches.length===0){hideTargetSuggestions();return;}
     $('pathTargetSuggestions').innerHTML=matches.map(name=>`<button type="button" class="autocomplete-option" role="option" data-target-name="${htmlEscape(name)}">${htmlEscape(name)}</button>`).join('');
     $('pathTargetSuggestions').classList.remove('hidden');
@@ -694,6 +774,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       pendingSuggestionRows=allRows;
     }
     renderUnverified();
+    if(document.querySelector('#elements.view:not(.hidden)'))renderElements();
   }
   function renderUnverified() {
     const canReview=cloudRole==='owner';
@@ -737,6 +818,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
         await onNotebookRealtime();await refreshUnverified();toast('Merge verified');
       }catch(error){button.disabled=false;setCloudStatus('Verification failed: '+(error.message||'unknown error'));}
     }));
+    if(document.querySelector('#elements.view:not(.hidden)'))renderElements();
     document.querySelectorAll('[data-reject-suggestion]').forEach(button=>button.addEventListener('click',async()=>{
       button.disabled=true;
       const {error}=await cloudClient.from('notebook_suggestions').update({status:'rejected'}).eq('id',button.dataset.rejectSuggestion).eq('notebook_id',cloudUser.id);
