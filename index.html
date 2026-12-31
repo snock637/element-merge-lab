@@ -13,7 +13,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
 .tablewrap{overflow:auto;border:1px solid var(--line);border-radius:11px}table{border-collapse:collapse;width:100%;min-width:690px}th,td{text-align:left;padding:10px 11px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#101722;color:var(--muted);font-size:12px;position:sticky;top:0}td{font-size:13px}tr:last-child td{border-bottom:0}.element{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.status{font-size:11px;border-radius:999px;padding:3px 8px;border:1px solid var(--line);color:var(--good)}.status.test{color:var(--warn)}.empty{color:var(--muted);text-align:center;padding:22px}.candidate{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.candidate:last-child{border-bottom:0}.small{font-size:12px;color:var(--muted)}.hidden{display:none!important}.note{border-left:3px solid var(--accent);padding:8px 12px;background:#101a28;color:var(--muted);font-size:13px;margin-top:12px}.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#24364b;border:1px solid #49698b;border-radius:10px;padding:10px 15px;box-shadow:0 8px 30px #0008;display:none;z-index:5}
 @media(max-width:680px){.top{display:block}.pill{display:inline-block;margin-top:10px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.title{font-size:26px}}
 .autocomplete{position:relative}.autocomplete-list{position:absolute;z-index:20;top:calc(100% + 4px);left:0;right:0;max-height:250px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 28px #0008}.autocomplete-option{display:block;width:100%;padding:9px 11px;border:0;border-radius:0;background:transparent;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}.autocomplete-option:hover,.autocomplete-option:focus{background:var(--panel2);outline:none}
-.element-search-list{display:grid;gap:7px;margin-top:12px}.element-index-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left}.element-index-row .element{flex:1}.element-index-count{font-size:12px;color:var(--muted);white-space:nowrap}.element-detail-row{padding:10px 0;border-bottom:1px solid var(--line)}.element-detail-row:last-child{border-bottom:0}
+.element-search-list{display:grid;gap:7px;margin-top:12px}.element-index-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left}.element-index-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.element-index-row{width:100%;min-width:0}.element-index-row .element{flex:1}.element-index-count{font-size:12px;color:var(--muted);white-space:nowrap}.element-owned-toggle{white-space:nowrap;min-width:84px}.element-owned-toggle.owned{border-color:#3979b7;background:#203b56}.element-detail-actions{display:flex;gap:8px;align-items:center;margin:10px 0 14px}.element-detail-row{padding:10px 0;border-bottom:1px solid var(--line)}.element-detail-row:last-child{border-bottom:0}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -91,7 +91,14 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
         <select id="elementSort" aria-label="Sort elements" style="width:auto">
           <option value="alphabetical">A–Z</option>
           <option value="used">Most recipes</option>
+          <option value="owned">Got first</option>
         </select>
+        <select id="elementFilter" aria-label="Filter elements" style="width:auto">
+          <option value="all">All elements</option>
+          <option value="got">Got</option>
+          <option value="missing">Not got</option>
+        </select>
+        <button type="button" id="clearOwnedElements">Clear marked</button>
       </div>
       <div class="small" id="elementSummary"></div>
       <div id="elementList" class="element-search-list"></div>
@@ -100,6 +107,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     <div class="panel hidden" id="elementDetailPanel">
       <h2 id="elementDetailTitle" class="element"></h2>
       <div class="small" id="elementDetailSummary"></div>
+      <div class="element-detail-actions"><button type="button" class="primary" id="elementToggleOwned">Mark as got</button></div>
       <div id="elementDetailRows"></div>
     </div>
   </section>
@@ -143,6 +151,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       <div class="row" style="margin-top:10px">
         <button class="primary" id="findPath">Find shortest paths</button>
       </div>
+      <div class="small" id="pathInventorySummary" style="margin-top:8px"></div>
       <div class="grid" style="margin-top:12px">
         <section class="panel" style="margin:0"><h3 style="margin:0 0 8px">Verified shortest path</h3><div class="small" id="verifiedPathSummary"></div><div id="verifiedPathSteps"></div></section>
         <section class="panel" style="margin:0"><h3 style="margin:0 0 8px">Experimental shortest path</h3><div class="small" id="experimentalPathSummary"></div><div id="experimentalPathSteps"></div></section>
@@ -156,8 +165,17 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
 (() => {
   'use strict';
   const STORE_KEY = 'element-merge-lab-v1';
+  const OWNED_ELEMENTS_KEY = 'element-merge-lab-owned-elements-v1';
+  const BASE_STARTERS = ['Water','Earth','Wind','Fire'];
   const MAX_PAIR_LENGTH = 50;
   const localStateWasSaved = localStorage.getItem(STORE_KEY) !== null;
+  function loadOwnedElements(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(OWNED_ELEMENTS_KEY)||'[]');
+      return new Set([...BASE_STARTERS,...(Array.isArray(saved)?saved.filter(name=>typeof name==='string'&&name.length>0):[])]);
+    }catch(error){return new Set(BASE_STARTERS);}
+  }
+  let ownedElements=loadOwnedElements();
   const starterRecipes = [
     ['Yang Mills Mass Gap','Yang Mills Will Prepend I Will','Yang-Mills Theory','confirmed'],
     ['Yang-Mills Theory','Higgs Mechanism','Quantum Field Theory','confirmed'],
@@ -296,28 +314,59 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     }
     return [...index.values()];
   }
+  function isBaseStarter(name){return BASE_STARTERS.includes(name);}
+  function saveOwnedElements(){
+    localStorage.setItem(OWNED_ELEMENTS_KEY,JSON.stringify([...ownedElements]));
+    renderElements();
+    updatePathInventorySummary();
+  }
+  function toggleOwnedElement(name){
+    if(!name||isBaseStarter(name))return;
+    if(ownedElements.has(name))ownedElements.delete(name);
+    else ownedElements.add(name);
+    saveOwnedElements();
+  }
+  function updatePathInventorySummary(){
+    const summary=$('pathInventorySummary');
+    if(summary)summary.textContent='Starting elements: '+ownedElements.size+' (includes Water, Earth, Wind, Fire).';
+  }
   function renderElements(){
     const query=$('elementSearch').value;
     const sensitive=$('elementCase').checked;
     const sortMode=$('elementSort').value;
+    const filter=$('elementFilter').value;
     const all=collectElementIndex();
     const matches=all.filter(item=>{
+      const got=ownedElements.has(item.name);
+      if(filter==='got'&&!got)return false;
+      if(filter==='missing'&&got)return false;
       if(!query)return true;
       return sensitive?item.name.includes(query):item.name.toLocaleLowerCase().includes(query.toLocaleLowerCase());
     });
-    matches.sort((left,right)=>sortMode==='used'
-      ? right.rows.length-left.rows.length||compareAlphabeticalName(left.name,right.name)
-      : compareAlphabeticalName(left.name,right.name));
-    $('elementSummary').textContent=matches.length+' of '+all.length+' exact element names';
-    $('elementList').innerHTML=matches.map(item=>
-      '<button type="button" class="element-index-row" data-element-name="'+htmlEscape(item.name)+'"><span class="element">'+htmlEscape(item.name)+'</span><span class="element-index-count">'+item.rows.length+' recipes</span></button>'
-    ).join('');
+    matches.sort((left,right)=>{
+      if(sortMode==='owned'){
+        const gotOrder=Number(ownedElements.has(right.name))-Number(ownedElements.has(left.name));
+        if(gotOrder)return gotOrder;
+      }
+      if(sortMode==='used')return right.rows.length-left.rows.length||compareAlphabeticalName(left.name,right.name);
+      return compareAlphabeticalName(left.name,right.name);
+    });
+    $('elementSummary').textContent=matches.length+' of '+all.length+' exact element names · '+ownedElements.size+' marked got';
+    $('elementList').innerHTML=matches.map(item=>{
+      const got=ownedElements.has(item.name);
+      const base=isBaseStarter(item.name);
+      return '<div class="element-index-entry"><button type="button" class="element-index-row" data-element-name="'+htmlEscape(item.name)+'"><span class="element">'+htmlEscape(item.name)+'</span><span class="element-index-count">'+item.rows.length+' recipes</span></button><button type="button" class="element-owned-toggle'+(got?' owned':'')+'" data-toggle-owned="'+htmlEscape(item.name)+'"'+(base?' disabled':'')+'>'+(base?'Base':got?'Got':'Mark got')+'</button></div>';
+    }).join('');
     $('elementEmpty').classList.toggle('hidden',matches.length!==0);
     const selected=all.find(item=>item.name===selectedElementName);
     $('elementDetailPanel').classList.toggle('hidden',!selected);
     if(selected){
+      const got=ownedElements.has(selected.name);
       $('elementDetailTitle').textContent=selected.name;
-      $('elementDetailSummary').textContent=selected.rows.length+' recipes';
+      $('elementDetailSummary').textContent=selected.rows.length+' recipes · '+(isBaseStarter(selected.name)?'Base element':got?'Got':'Not marked got');
+      $('elementToggleOwned').disabled=isBaseStarter(selected.name);
+      $('elementToggleOwned').textContent=isBaseStarter(selected.name)?'Base element':got?'Remove from got':'Mark as got';
+      $('elementToggleOwned').classList.toggle('owned',got);
       $('elementDetailRows').innerHTML=selected.rows.map(recipe=>
         '<div class="element-detail-row"><span class="element">'+htmlEscape(recipe.a)+'</span> + <span class="element">'+htmlEscape(recipe.b)+'</span> = <b class="element">'+htmlEscape(recipe.result)+'</b><div class="small">'+(recipe.status==='confirmed'?'Confirmed':recipe.status==='experiment'?'Experiment':'Unverified')+'</div></div>'
       ).join('');
@@ -326,7 +375,17 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   $('elementSearch').addEventListener('input',renderElements);
   $('elementCase').addEventListener('change',renderElements);
   $('elementSort').addEventListener('change',renderElements);
+  $('elementFilter').addEventListener('change',renderElements);
+  $('clearOwnedElements').addEventListener('click',()=>{
+    ownedElements=new Set(BASE_STARTERS);
+    saveOwnedElements();
+  });
+  $('elementToggleOwned').addEventListener('click',()=>{
+    if(selectedElementName)toggleOwnedElement(selectedElementName);
+  });
   $('elementList').addEventListener('click',event=>{
+    const toggle=event.target.closest('[data-toggle-owned]');
+    if(toggle){toggleOwnedElement(toggle.dataset.toggleOwned);return;}
     const button=event.target.closest('[data-element-name]');
     if(!button)return;
     selectedElementName=button.dataset.elementName;
@@ -555,7 +614,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   $('findPath').addEventListener('click', () => {
     const target = $('pathTarget').value;
     hideTargetSuggestions();
-    const starters = ['Water','Earth','Wind','Fire'];
+    const starters = [...ownedElements];
     const verifiedRecipes=state.recipes.filter(recipe=>recipe.status==='confirmed').map(recipe=>({...recipe,unverified:false}));
     const experimentalRecipes=verifiedRecipes.slice();
     const known=new Set(verifiedRecipes.map(recipe=>mergeSubmissionKey(recipe.a,recipe.b,recipe.result)));
@@ -1035,7 +1094,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   }
   updateCloudButtons();
   initCloudSync();
-  updateStats();renderRecipes();renderUnverified();
+  updateStats();renderRecipes();renderUnverified();updatePathInventorySummary();
 })();
 </script>
 </body>
