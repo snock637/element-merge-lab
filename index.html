@@ -363,7 +363,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     $('elementList').innerHTML=matches.map(item=>{
       const got=ownedElements.has(item.name);
       const base=isBaseStarter(item.name);
-      return '<div class="element-index-entry"><button type="button" class="element-index-row" data-element-name="'+htmlEscape(item.name)+'"><span class="element">'+htmlEscape(item.name)+'</span><span class="element-index-count">'+item.rows.length+' recipes</span></button><button type="button" class="element-owned-toggle'+(got?' owned':'')+'" data-toggle-owned="'+htmlEscape(item.name)+'"'+(base?' disabled':'')+'>'+(base?'Base':got?'Got':'Mark got')+'</button></div>';
+      return '<div class="element-index-entry"><button type="button" class="element-index-row" data-element-name="'+htmlEscape(item.name)+'"><span class="element">'+htmlEscape(item.name)+'</span><span class="element-index-count">'+item.rows.length+' recipes</span></button><button type="button" class="element-owned-toggle'+(got?' owned':'')+'" data-toggle-owned="'+htmlEscape(item.name)+'"'+(base?' disabled':'')+'>'+(base?'Base':got?'Got':'Mark')+'</button></div>';
     }).join('');
     $('elementEmpty').classList.toggle('hidden',matches.length!==0);
     const selected=all.find(item=>item.name===selectedElementName);
