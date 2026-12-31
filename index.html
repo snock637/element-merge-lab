@@ -485,6 +485,14 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   $('bulkVerify').addEventListener('click',addBatchToVerified);
   $('bulkUnverified').addEventListener('click',addBatchToUnverified);
   $('bulkClear').addEventListener('click',()=>{$('bulkRecipes').value='';$('bulkSummary').textContent='Batch cleared.';});
+  function shuffleCandidateNames(names){
+    const shuffled=names.slice();
+    for(let i=shuffled.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+    }
+    return shuffled;
+  }
   function* iterateUntestedPairs(names,tested){
     for(let distance=1;distance<names.length;distance++)for(let i=0;i+distance<names.length;i++){
       const a=names[i],b=names[i+distance];
@@ -531,7 +539,8 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     const rows=candidateRowsForGeneration();
     const names=[...new Set(rows.flatMap(recipe=>[recipe.a,recipe.b,recipe.result]).filter(name=>typeof name==='string'&&name.length>0))];
     const tested=new Set(rows.filter(recipe=>typeof recipe.a==='string'&&typeof recipe.b==='string').map(recipe=>exactPairKey(recipe.a,recipe.b)));
-    candidateRun={iterator:iterateUntestedPairs(names,tested),pages:[],page:0,buffered:null,exhausted:false};
+    const randomizedNames=shuffleCandidateNames(names);
+    candidateRun={iterator:iterateUntestedPairs(randomizedNames,tested),pages:[],page:0,buffered:null,exhausted:false};
     renderCandidatePage(0);
     if(names.length<2)$('candidateList').innerHTML='<div class="empty">Not enough distinct elements.</div>';
   });
