@@ -47,9 +47,9 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     </div>
   </section>
   <div class="stats">
-    <div class="stat"><b id="recipeCount">0</b><span>Saved recipes</span></div>
-    <div class="stat"><b id="elementCount">0</b><span>Distinct exact element names</span></div>
-    <div class="stat"><b id="testedCount">0</b><span>Distinct tested pairs</span></div>
+    <div class="stat"><b id="recipeCount">0</b><span>Total recipes (verified + unverified)</span></div>
+    <div class="stat"><b id="elementCount">0</b><span>Different element names</span></div>
+    <div class="stat"><b id="testedCount">0</b><span>Verified pairs</span></div>
   </div>
   <nav class="tabs" aria-label="Sections">
     <button class="tab active" data-tab="recipes">Recipe book</button>
@@ -293,12 +293,13 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   function recipeCombinedNameLength(recipe){return recipeCharacterCount(recipe.a)+recipeCharacterCount(recipe.b)+recipeCharacterCount(recipe.result);}
   function recipeHasSpecialName(recipe){return ![recipe.a,recipe.b,recipe.result].every(isOrdinarySortName);}
   function updateStats(){
-    $('recipeCount').textContent=state.recipes.length;
     const rows=getElementSourceRows();
+    $('recipeCount').textContent=rows.length;
     const names=new Set();
     rows.forEach(r=>{names.add(r.a);names.add(r.b);names.add(r.result)});
     $('elementCount').textContent=names.size;
-    $('testedCount').textContent=new Set(rows.map(r=>exactPairKey(r.a,r.b))).size;
+    const verifiedRows=rows.filter(r=>r.status==='confirmed');
+    $('testedCount').textContent=new Set(verifiedRows.map(r=>exactPairKey(r.a,r.b))).size;
   }
   let selectedElementName = null;
   function getElementSourceRows(){
