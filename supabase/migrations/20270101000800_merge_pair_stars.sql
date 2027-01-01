@@ -17,26 +17,7 @@ create index if not exists notebook_merge_stars_lookup_idx
 alter table public.notebook_merge_stars enable row level security;
 revoke all on public.notebook_merge_stars from anon, authenticated;
 
--- Preserve any stars recorded by the earlier suggestion-only migration, if installed.
-do $
-begin
-  if to_regclass('public.notebook_suggestion_stars') is not null then
-    execute $migration$
-      insert into public.notebook_merge_stars(notebook_owner, ingredient_low, ingredient_high, user_id)
-      select distinct
-        s.notebook_owner,
-        least(s.ingredient_a, s.ingredient_b),
-        greatest(s.ingredient_a, s.ingredient_b),
-        s.user_id
-      from public.notebook_suggestion_stars old_star
-      join public.notebook_suggestions s
-        on s.id::text = old_star.suggestion_id
-      where s.status = 'experiment'
-      on conflict (notebook_owner, ingredient_low, ingredient_high, user_id) do nothing
-    $migration$;
-  end if;
-end;
-$;
+-- Existing stars from the previous optional migration are not required for this table.
 
 create or replace function public.get_public_notebook_merge_stars()
 returns table (
