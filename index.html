@@ -589,7 +589,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     }catch(error){setCloudStatus('Batch failed: '+(error.message||'unknown error'));}
   }
   async function addBatchToUnverified(){
-    if(!['owner','member','moderator'].includes(cloudRole)){toast('Sign in as the notebook owner or an invited user');return;}
+    if(!['owner','member','moderator','public_submitter'].includes(cloudRole)){toast('Sign in to submit a merge');return;}
     try{
       await refreshUnverified();
       const parsed=parseMergeBatch(),result=classifyBatch(parsed,knownMergePairs());
@@ -600,6 +600,13 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
           try{await recordRecipeContributions(result.entries);}
           catch(error){leaderboardWarning=' Leaderboard tracking failed: '+(error.message||'unknown error');}
           persist();renderUnverified();
+        }
+      }else if(result.entries.length && cloudRole==='public_submitter'){
+        for(const merge of result.entries){
+          const {error}=await cloudClient.rpc('submit_public_notebook_suggestion',{
+            p_ingredient_a:merge.a,p_ingredient_b:merge.b,p_proposed_result:merge.result
+          });
+          if(error)throw error;
         }
       }else if(result.entries.length){
         const rows=result.entries.map(merge=>({notebook_id:cloudOwnerId,user_id:cloudUser.id,ingredient_a:merge.a,ingredient_b:merge.b,proposed_result:merge.result,status:'experiment'}));
@@ -1034,11 +1041,12 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     $('robloxLinkRow').classList.toggle('hidden', !signedIn);
     $('accountUserId').textContent = signedIn ? cloudUser.id : '';
     const sharedAccess = cloudRole === 'owner' || cloudRole === 'member' || cloudRole === 'moderator';
-    $('bulkTab').classList.toggle('hidden', !sharedAccess);
+    const canSubmit = sharedAccess || cloudRole === 'public_submitter';
+    $('bulkTab').classList.toggle('hidden', !canSubmit);
     $('leaderboardTab').classList.toggle('hidden', !sharedAccess);
     $('usersTab').classList.toggle('hidden', cloudRole !== 'owner');
     $('bulkVerify').classList.toggle('hidden', cloudRole !== 'owner');
-    $('bulkUnverified').classList.toggle('hidden', !sharedAccess);
+    $('bulkUnverified').classList.toggle('hidden', !canSubmit);
     if (cloudRole !== 'owner' && document.querySelector('#users.view:not(.hidden)')) showTab('recipes');
     if (!sharedAccess && document.querySelector('#add.view:not(.hidden)')) showTab('recipes');
     renderRecipes();
@@ -1307,6 +1315,8 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       cloudRole='owner';
       cloudOwnerId=user.id;
       updateCloudButtons();
+      const {error:publishError}=await cloudClient.rpc('register_public_notebook_for_submissions');
+      if(publishError)throw publishError;
       const cloudNotebook=stateFromNotebook(owned.notebook);
       if (pendingLocalMerge) {
         const merged=mergeNotebooks(cloudNotebook,initialLocalNotebook);
@@ -1352,12 +1362,23 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       setCloudStatus('Notebook access was removed. The last shared copy remains saved on this device.');
       return;
     }
+    const {data:publicOwner,error:publicOwnerError}=await cloudClient.rpc('get_public_notebook_owner');
+    if(publicOwnerError)throw publicOwnerError;
+    if(publicOwner){
+      cloudRole='public_submitter';
+      cloudOwnerId=publicOwner;
+      pendingSuggestionRows=[];
+      updateCloudButtons();
+      startMembershipDiscovery(user.id);
+      setCloudStatus('Open submissions enabled · You can submit merges for community review.');
+      return;
+    }
     cloudRole='local';
     cloudOwnerId=null;
     pendingSuggestionRows=[];
     updateCloudButtons();
     startMembershipDiscovery(user.id);
-    setCloudStatus('Signed in · Waiting for a notebook invitation, or create your shared notebook.');
+    setCloudStatus('Signed in · Waiting for a notebook invitation or owner setup.');
   }
   function storeLocalBackup(notebook) {
     const saved=stateFromNotebook(notebook);
