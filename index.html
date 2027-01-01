@@ -555,7 +555,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       let leaderboardWarning='';
       if(result.entries.length){
         try{await recordRecipeContributions(result.entries);}
-        catch(error){leaderboardWarning=' Leaderboard tracking unavailable; recipes were still saved.';}
+        catch(error){leaderboardWarning=' Leaderboard tracking unavailable ('+(error.message||error.code||'unknown error')+'); recipes were still saved.';}
         for(const merge of result.entries)state.recipes.push({id:state.nextId++,...merge,status:'confirmed',createdAt:new Date().toISOString()});
         markOwnedElements(result.entries.map(merge=>merge.result));
         persist();renderRecipes();renderUnverified();
