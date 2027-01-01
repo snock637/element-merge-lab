@@ -159,7 +159,8 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
 
   <section id="unverified" class="view hidden">
     <div class="panel">
-      <h2>Unverified Merges</h2>
+      <div class="row" style="justify-content:space-between"><h2>Unverified Merges</h2><button type="button" id="refreshUnverified">Refresh</button></div>
+      <p class="hint">Star merges you'd like the owner or moderators to test. Most-starred submissions appear first.</p>
       <div id="unverifiedList"></div>
       <div id="unverifiedEmpty" class="empty hidden">No unverified merges.</div>
     </div>
@@ -1227,6 +1228,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     renderUnverified();
     if(document.querySelector('#elements.view:not(.hidden)'))renderElements(true);
   }
+  $('refreshUnverified').addEventListener('click',()=>refreshUnverified().catch(error=>setCloudStatus('Could not refresh submissions: '+(error.message||'unknown error'))));
   function renderUnverified() {
     const canReview=cloudRole==='owner'||cloudRole==='moderator';
     const canReject=cloudRole==='owner';
