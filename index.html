@@ -16,6 +16,10 @@
 <meta name="twitter:title" content="Element Merge Lab – Infinite Craft AI Recipe Finder">
 <meta name="twitter:description" content="Explore element recipes, discover combinations, and find shortest crafting paths.">
 <style>
+.star-button{border-color:#8c753d;color:#f0c674;background:#2b2418;white-space:nowrap}
+.star-button.active{background:#624c1c;border-color:#e0b84e;color:#fff1bd}
+.community-starred{background:rgba(105,78,25,.13);border:1px solid rgba(224,184,78,.55);border-radius:10px;padding:10px;margin:7px 0}
+.community-star-label{color:#f0c674;margin-top:4px}
 :root{color-scheme:dark;--bg:#0b0d12;--panel:#141923;--panel2:#1a2230;--line:#2b3545;--text:#e8edf5;--muted:#9aa8ba;--accent:#77b7ff;--good:#83d6a5;--warn:#f0c674;--bad:#ff8e8e}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172235 0,#0b0d12 55%);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:22px}.eyebrow{color:var(--accent);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:11px}.title{font-size:30px;line-height:1.1;margin:6px 0}.sub{color:var(--muted);max-width:720px}.pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--muted);font-size:12px;white-space:nowrap}
@@ -272,6 +276,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   let state = loadState();
   let candidateRun = null;
   let pendingSuggestionRows = [];
+  let suggestionStarStats = new Map();
   const $ = id => document.getElementById(id);
   function freshState(){ return {recipes: starterRecipes.map((r,i)=>({id:i+1,a:r[0],b:r[1],result:r[2],status:r[3],createdAt:new Date().toISOString()})), unverified:[], nextId:starterRecipes.length+1}; }
   function loadState(){ try { const raw=localStorage.getItem(STORE_KEY); if(raw){const parsed=JSON.parse(raw); if(Array.isArray(parsed.recipes)){const recipes=parsed.recipes.map(r=>({...r}));const unverified=Array.isArray(parsed.unverified)?parsed.unverified.map(r=>({...r})):[];const maxId=recipes.reduce((max,r)=>Math.max(max,Number(r.id)||0),0);return {recipes,unverified,nextId:Math.max(Number(parsed.nextId)||1,maxId+1)};} } } catch(e){} return freshState(); }
@@ -500,7 +505,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     selectedElementName=button.dataset.elementName;
     renderElements();
   });
-  function showTab(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); if(tab==='recipes')renderRecipes(); if(tab==='elements')renderElements(); if(tab==='leaderboard')refreshLeaderboard(); if(tab==='users'&&cloudRole==='owner')refreshMembers();}
+  function showTab(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); if(tab==='recipes')renderRecipes(); if(tab==='elements')renderElements(); if(tab==='unverified')refreshUnverified().catch(error=>setCloudStatus('Could not refresh submissions: '+(error.message||'unknown error'))); if(tab==='leaderboard')refreshLeaderboard(); if(tab==='users'&&cloudRole==='owner')refreshMembers();}
   document.querySelectorAll('.tab[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
   const RECIPE_PAGE_SIZE=100;
   let recipeVisibleLimit=RECIPE_PAGE_SIZE;
@@ -608,6 +613,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
           });
           if(error)throw error;
         }
+        await refreshUnverified();
       }else if(result.entries.length){
         const rows=result.entries.map(merge=>({notebook_id:cloudOwnerId,user_id:cloudUser.id,ingredient_a:merge.a,ingredient_b:merge.b,proposed_result:merge.result,status:'experiment'}));
         const {error}=await cloudClient.from('notebook_suggestions').insert(rows);
@@ -1191,6 +1197,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   }
   async function refreshUnverified() {
     pendingSuggestionRows=[];
+    suggestionStarStats=new Map();
     if(cloudClient&&cloudUser&&cloudOwnerId&&['owner','member','moderator'].includes(cloudRole)){
       const allRows=[];let offset=0;
       while(true){
@@ -1203,6 +1210,17 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
         offset+=1000;
       }
       pendingSuggestionRows=allRows;
+    }else if(cloudClient&&cloudUser&&cloudRole==='public_submitter'){
+      const {data,error}=await cloudClient.rpc('get_public_notebook_suggestions');
+      if(error)throw error;
+      pendingSuggestionRows=data||[];
+    }
+    if(cloudClient&&cloudUser&&cloudOwnerId&&['owner','member','moderator','public_submitter'].includes(cloudRole)){
+      const {data,error}=await cloudClient.rpc('get_public_notebook_suggestion_stars');
+      if(error)throw error;
+      suggestionStarStats=new Map((data||[]).map(row=>[String(row.suggestion_id),{
+        count:Number(row.star_count||0),mine:row.starred_by_me===true
+      }]));
     }
     invalidateElementIndex();
     updateStats();
@@ -1212,13 +1230,20 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   function renderUnverified() {
     const canReview=cloudRole==='owner'||cloudRole==='moderator';
     const canReject=cloudRole==='owner';
+    const canStar=!!cloudUser&&['owner','member','moderator','public_submitter'].includes(cloudRole);
     const localRows=state.unverified.slice().reverse().map(merge=>{
       const controls=cloudRole==='owner'?'<div class="row"><button class="primary" data-verify-local="'+htmlEscape(merge.id)+'">Verify</button><button class="danger" data-reject-local="'+htmlEscape(merge.id)+'">Reject</button></div>':'';
       return '<div class="candidate"><div><span class="element">'+htmlEscape(merge.a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.result)+'</b></div>'+controls+'</div>';
     });
-    const suggestionRows=pendingSuggestionRows.map(merge=>{
-      const controls=canReview?'<div class="row"><button class="primary" data-verify-suggestion="'+htmlEscape(merge.id)+'">Verify</button>'+(canReject?'<button class="danger" data-reject-suggestion="'+htmlEscape(merge.id)+'">Reject</button>':'')+'</div>':'';
-      return '<div class="candidate"><div><span class="element">'+htmlEscape(merge.ingredient_a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.ingredient_b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.proposed_result)+'</b></div>'+controls+'</div>';
+    const orderedSuggestions=pendingSuggestionRows.slice().sort((a,b)=>
+      (suggestionStarStats.get(String(b.id))?.count||0)-(suggestionStarStats.get(String(a.id))?.count||0)
+    );
+    const suggestionRows=orderedSuggestions.map(merge=>{
+      const stats=suggestionStarStats.get(String(merge.id))||{count:0,mine:false};
+      const isStarred=stats.count>0;
+      const starButton=canStar?'<button type="button" class="star-button'+(stats.mine?' active':'')+'" data-star-suggestion="'+htmlEscape(merge.id)+'" aria-pressed="'+stats.mine+'">'+(stats.mine?'★ Starred':'☆ Star')+' · '+stats.count+'</button>':'<span class="small">★ '+stats.count+'</span>';
+      const controls=(canReview?'<button class="primary" data-verify-suggestion="'+htmlEscape(merge.id)+'">Verify</button>':'')+(canReject?'<button class="danger" data-reject-suggestion="'+htmlEscape(merge.id)+'">Reject</button>':'');
+      return '<div class="candidate'+(isStarred?' community-starred':'')+'"><div><span class="element">'+htmlEscape(merge.ingredient_a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.ingredient_b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.proposed_result)+'</b>'+(isStarred?'<div class="small community-star-label">★ Requested for testing · '+stats.count+' star'+(stats.count===1?'':'s')+'</div>':'')+'</div><div class="row">'+starButton+controls+'</div></div>';
     });
     const rows=localRows.concat(suggestionRows);
     $('unverifiedEmpty').classList.toggle('hidden',rows.length!==0);
@@ -1244,6 +1269,18 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
         toast('Merge rejected · leaderboard point removed');
       }catch(error){
         setCloudStatus('Merge was not removed from the leaderboard: '+(error.message||'unknown error'));
+      }
+    }));
+    document.querySelectorAll('[data-star-suggestion]').forEach(button=>button.addEventListener('click',async()=>{
+      button.disabled=true;
+      try{
+        const {data,error}=await cloudClient.rpc('toggle_public_notebook_suggestion_star',{p_suggestion_id:String(button.dataset.starSuggestion)});
+        if(error)throw error;
+        await refreshUnverified();
+        toast(data===true?'Star added · moderators will see the request.':'Star removed.');
+      }catch(error){
+        button.disabled=false;
+        setCloudStatus('Could not update star: '+(error.message||'unknown error'));
       }
     }));
     document.querySelectorAll('[data-verify-suggestion]').forEach(button=>button.addEventListener('click',async()=>{
