@@ -1256,7 +1256,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     }
     rows.sort((a,b)=>b.count-a.count);
     $('unverifiedEmpty').classList.toggle('hidden',rows.length!==0);
-    $('unverifiedList').innerHTML=rows.join('');
+    $('unverifiedList').innerHTML=rows.map(item=>item.html).join('');
     document.querySelectorAll('[data-verify-local]').forEach(button=>button.addEventListener('click',()=>{
       const merge=state.unverified.find(item=>String(item.id)===button.dataset.verifyLocal);if(!merge)return;
       const signature=mergeSubmissionKey(merge.a,merge.b,merge.result);
