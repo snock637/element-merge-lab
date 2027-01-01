@@ -580,18 +580,82 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     if(cloudRole!=='owner'){toast('Only the notebook owner can add to Verified');return;}
     try{
       await refreshUnverified();
-      const parsed=parseMergeBatch(),result=classifyBatch(parsed,knownMergePairs());
-      let leaderboardWarning='';
-      if(result.entries.length){
-        try{await recordRecipeContributions(result.entries);}
-        catch(error){leaderboardWarning=' Leaderboard tracking unavailable ('+(error.message||error.code||'unknown error')+'); recipes were still saved.';}
-        for(const merge of result.entries)state.recipes.push({id:state.nextId++,...merge,status:'confirmed',createdAt:new Date().toISOString()});
-        markOwnedElements(result.entries.map(merge=>merge.result));
-        persist();renderRecipes();renderUnverified();
+      const parsed=parseMergeBatch();
+      const seenBatchPairs=new Set();
+      const toVerify=[];
+      let duplicates=0;
+      for(const entry of parsed.entries){
+        const pair=exactPairKey(entry.a,entry.b);
+        if(seenBatchPairs.has(pair)){duplicates++;continue;}
+        seenBatchPairs.add(pair);
+        const localPending=state.unverified.filter(item=>exactPairKey(item.a,item.b)===pair);
+        const remotePending=pendingSuggestionRows.filter(item=>exactPairKey(item.ingredient_a,item.ingredient_b)===pair);
+        const exactLocal=localPending.filter(item=>item.result===entry.result);
+        const exactRemote=remotePending.filter(item=>item.proposed_result===entry.result);
+        const hasVerified=state.recipes.some(item=>item.status==='confirmed'&&exactPairKey(item.a,item.b)===pair);
+        const hasOtherRecipe=state.recipes.some(item=>exactPairKey(item.a,item.b)===pair);
+        if((localPending.length||remotePending.length)&&!exactLocal.length&&!exactRemote.length){
+          duplicates++;
+          continue;
+        }
+        if(hasVerified&&!exactLocal.length&&!exactRemote.length){
+          duplicates++;
+          continue;
+        }
+        if(hasOtherRecipe&&!localPending.length&&!remotePending.length){
+          duplicates++;
+          continue;
+        }
+        toVerify.push({entry,pair,localPending:exactLocal,remotePending:exactRemote});
       }
-      $('bulkSummary').textContent=`Verified ${result.entries.length}; ${result.duplicates} duplicates; ${parsed.tooLong} over 50 chars; ${parsed.invalid} invalid.`+leaderboardWarning;
-      toast(`Added ${result.entries.length} to Verified`);
-    }catch(error){setCloudStatus('Batch failed: '+(error.message||'unknown error'));}
+
+      let leaderboardWarning='';
+      let approvedRemote=0;
+      const remoteApprovals=toVerify.flatMap(item=>item.remotePending);
+      for(const suggestion of remoteApprovals){
+        const {error}=await cloudClient.rpc('approve_notebook_suggestion_by_reviewer',{
+          p_suggestion_id:String(suggestion.id)
+        });
+        if(error)throw error;
+        approvedRemote++;
+      }
+      if(approvedRemote) await onNotebookRealtime();
+
+      const localPendingIds=new Set();
+      const ownerContributions=[];
+      let addedLocal=0;
+      for(const item of toVerify){
+        for(const pending of item.localPending)localPendingIds.add(String(pending.id));
+        const remoteHandled=item.remotePending.length>0;
+        if(!remoteHandled){
+          const alreadyConfirmed=state.recipes.some(recipe=>recipe.status==='confirmed'&&exactPairKey(recipe.a,recipe.b)===item.pair);
+          if(!alreadyConfirmed){
+            state.recipes.push({id:state.nextId++,...item.entry,status:'confirmed',createdAt:new Date().toISOString()});
+            addedLocal++;
+          }
+          ownerContributions.push(item.entry);
+        }
+      }
+      if(localPendingIds.size){
+        state.unverified=state.unverified.filter(item=>!localPendingIds.has(String(item.id)));
+      }
+      if(addedLocal||localPendingIds.size){
+        persist();
+        renderRecipes();
+      }
+      if(ownerContributions.length){
+        try{await recordRecipeContributions(ownerContributions);}
+        catch(error){leaderboardWarning=' Leaderboard tracking unavailable ('+(error.message||error.code||'unknown error')+'); recipes were still saved.';}
+      }
+      await refreshUnverified();
+      markOwnedElements(toVerify.map(item=>item.entry.result));
+      const verifiedCount=addedLocal+approvedRemote;
+      $('bulkSummary').textContent=`Verified ${verifiedCount}; ${duplicates} duplicates; ${parsed.tooLong} over 50 chars; ${parsed.invalid} invalid.`+leaderboardWarning;
+      toast(`Verified ${verifiedCount} merge${verifiedCount===1?'':'s'} · removed pending copies`);
+    }catch(error){
+      setCloudStatus('Batch verification failed: '+(error.message||'unknown error'));
+      $('bulkSummary').textContent='Batch verification failed: '+(error.message||'unknown error');
+    }
   }
   async function addBatchToUnverified(){
     if(!['owner','member','moderator','public_submitter'].includes(cloudRole)){toast('Sign in to submit a merge');return;}
