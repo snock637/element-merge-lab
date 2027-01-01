@@ -529,7 +529,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     });
     const visibleRows=rows.slice(0,recipeVisibleLimit);
     $('recipeRows').innerHTML=visibleRows.map(r=>{
-      const actions=(cloudRole==='member'||cloudRole==='moderator')?'<span class="small">Owner managed</span>':`<button class="danger" data-delete="${r.id}" aria-label="Delete recipe">Delete</button>`;
+      const actions=cloudRole==='owner'?`<button class="danger" data-delete="${r.id}" aria-label="Delete recipe">Delete</button>`:'<span class="small">Owner managed</span>';
       return `<tr><td class="element">${htmlEscape(r.a)}</td><td class="element">${htmlEscape(r.b)}</td><td class="element">${htmlEscape(r.result)}</td><td><span class="status ${r.status==='experiment'?'test':''}">${r.status==='experiment'?'Experiment':'Confirmed'}</span></td><td>${actions}</td></tr>`;
     }).join('');
     $('recipeSummary').textContent='Showing '+visibleRows.length+' of '+rows.length+' matching recipes.';
@@ -540,7 +540,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   $('recipeRows').addEventListener('click',event=>{
     const button=event.target.closest('[data-delete]');
     if(!button)return;
-    if(cloudRole==='member'||cloudRole==='moderator'){toast('Only the notebook owner can change shared recipes');return;}
+    if(cloudRole!=='owner'){toast('Only the notebook owner can change shared recipes');return;}
     state.recipes=state.recipes.filter(r=>r.id!==Number(button.dataset.delete));
     persist();renderRecipes();toast('Recipe deleted');
   });
