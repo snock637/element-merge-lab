@@ -1217,9 +1217,9 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       pendingSuggestionRows=data||[];
     }
     if(cloudClient&&cloudUser&&cloudOwnerId&&['owner','member','moderator','public_submitter'].includes(cloudRole)){
-      const {data,error}=await cloudClient.rpc('get_public_notebook_suggestion_stars');
+      const {data,error}=await cloudClient.rpc('get_public_notebook_merge_stars');
       if(error)throw error;
-      suggestionStarStats=new Map((data||[]).map(row=>[String(row.suggestion_id),{
+      suggestionStarStats=new Map((data||[]).map(row=>[exactPairKey(row.ingredient_a,row.ingredient_b),{
         count:Number(row.star_count||0),mine:row.starred_by_me===true
       }]));
     }
@@ -1234,16 +1234,18 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     const canReject=cloudRole==='owner';
     const canStar=!!cloudUser&&['owner','member','moderator','public_submitter'].includes(cloudRole);
     const localRows=state.unverified.slice().reverse().map(merge=>{
-      const controls=cloudRole==='owner'?'<div class="row"><button class="primary" data-verify-local="'+htmlEscape(merge.id)+'">Verify</button><button class="danger" data-reject-local="'+htmlEscape(merge.id)+'">Reject</button></div>':'';
-      return '<div class="candidate"><div><span class="element">'+htmlEscape(merge.a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.result)+'</b></div>'+controls+'</div>';
+      const stats=suggestionStarStats.get(exactPairKey(merge.a,merge.b))||{count:0,mine:false};
+      const starButton=canStar?'<button type="button" class="star-button'+(stats.mine?' active':'')+'" data-star-a="'+htmlEscape(merge.a)+'" data-star-b="'+htmlEscape(merge.b)+'" aria-pressed="'+stats.mine+'">'+(stats.mine?'★ Starred':'☆ Star')+' · '+stats.count+'</button>':'<span class="small">★ '+stats.count+'</span>';
+      const controls=cloudRole==='owner'?'<button class="primary" data-verify-local="'+htmlEscape(merge.id)+'">Verify</button><button class="danger" data-reject-local="'+htmlEscape(merge.id)+'">Reject</button>':'';
+      return '<div class="candidate"><div><span class="element">'+htmlEscape(merge.a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.result)+'</b>'+(stats.count?'<div class="small community-star-label">★ Requested for testing · '+stats.count+' star'+(stats.count===1?'':'s')+'</div>':'')+'</div><div class="row">'+starButton+controls+'</div></div>';
     });
     const orderedSuggestions=pendingSuggestionRows.slice().sort((a,b)=>
-      (suggestionStarStats.get(String(b.id))?.count||0)-(suggestionStarStats.get(String(a.id))?.count||0)
+      (suggestionStarStats.get(exactPairKey(b.ingredient_a,b.ingredient_b))?.count||0)-(suggestionStarStats.get(exactPairKey(a.ingredient_a,a.ingredient_b))?.count||0)
     );
     const suggestionRows=orderedSuggestions.map(merge=>{
-      const stats=suggestionStarStats.get(String(merge.id))||{count:0,mine:false};
+      const stats=suggestionStarStats.get(exactPairKey(merge.ingredient_a,merge.ingredient_b))||{count:0,mine:false};
       const isStarred=stats.count>0;
-      const starButton=canStar?'<button type="button" class="star-button'+(stats.mine?' active':'')+'" data-star-suggestion="'+htmlEscape(merge.id)+'" aria-pressed="'+stats.mine+'">'+(stats.mine?'★ Starred':'☆ Star')+' · '+stats.count+'</button>':'<span class="small">★ '+stats.count+'</span>';
+      const starButton=canStar?'<button type="button" class="star-button'+(stats.mine?' active':'')+'" data-star-a="'+htmlEscape(merge.ingredient_a)+'" data-star-b="'+htmlEscape(merge.ingredient_b)+'" aria-pressed="'+stats.mine+'">'+(stats.mine?'★ Starred':'☆ Star')+' · '+stats.count+'</button>':'<span class="small">★ '+stats.count+'</span>';
       const controls=(canReview?'<button class="primary" data-verify-suggestion="'+htmlEscape(merge.id)+'">Verify</button>':'')+(canReject?'<button class="danger" data-reject-suggestion="'+htmlEscape(merge.id)+'">Reject</button>':'');
       return '<div class="candidate'+(isStarred?' community-starred':'')+'"><div><span class="element">'+htmlEscape(merge.ingredient_a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.ingredient_b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.proposed_result)+'</b>'+(isStarred?'<div class="small community-star-label">★ Requested for testing · '+stats.count+' star'+(stats.count===1?'':'s')+'</div>':'')+'</div><div class="row">'+starButton+controls+'</div></div>';
     });
@@ -1273,10 +1275,12 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
         setCloudStatus('Merge was not removed from the leaderboard: '+(error.message||'unknown error'));
       }
     }));
-    document.querySelectorAll('[data-star-suggestion]').forEach(button=>button.addEventListener('click',async()=>{
+    document.querySelectorAll('[data-star-a][data-star-b]').forEach(button=>button.addEventListener('click',async()=>{
       button.disabled=true;
       try{
-        const {data,error}=await cloudClient.rpc('toggle_public_notebook_suggestion_star',{p_suggestion_id:String(button.dataset.starSuggestion)});
+        const {data,error}=await cloudClient.rpc('toggle_public_notebook_merge_star',{
+          p_ingredient_a:button.dataset.starA,p_ingredient_b:button.dataset.starB
+        });
         if(error)throw error;
         await refreshUnverified();
         toast(data===true?'Star added · moderators will see the request.':'Star removed.');
