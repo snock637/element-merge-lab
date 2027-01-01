@@ -326,6 +326,16 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     renderElements();
     updatePathInventorySummary();
   }
+  function markOwnedElements(names){
+    let changed=false;
+    for(const name of names){
+      if(typeof name==='string'&&name.length>0&&!isBaseStarter(name)&&!ownedElements.has(name)){
+        ownedElements.add(name);
+        changed=true;
+      }
+    }
+    if(changed)saveOwnedElements();
+  }
   function toggleOwnedElement(name){
     if(!name||isBaseStarter(name))return;
     if(ownedElements.has(name))ownedElements.delete(name);
@@ -462,7 +472,10 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       await refreshUnverified();
       const parsed=parseMergeBatch(),result=classifyBatch(parsed,knownMergePairs());
       for(const merge of result.entries)state.recipes.push({id:state.nextId++,...merge,status:'confirmed',createdAt:new Date().toISOString()});
-      if(result.entries.length){persist();renderRecipes();renderUnverified();}
+      if(result.entries.length){
+        markOwnedElements(result.entries.map(merge=>merge.result));
+        persist();renderRecipes();renderUnverified();
+      }
       $('bulkSummary').textContent=`Verified ${result.entries.length}; ${result.duplicates} duplicates; ${parsed.tooLong} over 50 chars; ${parsed.invalid} invalid.`;
       toast(`Added ${result.entries.length} to Verified`);
     }catch(error){setCloudStatus('Batch failed: '+(error.message||'unknown error'));}
@@ -873,6 +886,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
         state.recipes.push({id:state.nextId++,a:merge.a,b:merge.b,result:merge.result,status:'confirmed',createdAt:new Date().toISOString()});
       }
       state.unverified=state.unverified.filter(item=>String(item.id)!==button.dataset.verifyLocal);
+      markOwnedElements([merge.result]);
       persist();renderRecipes();renderUnverified();toast('Merge verified');
     }));
     document.querySelectorAll('[data-reject-local]').forEach(button=>button.addEventListener('click',()=>{
@@ -892,7 +906,9 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
           const {error}=await cloudClient.rpc('approve_notebook_suggestion',{p_suggestion_id:suggestion.id});
           if(error)throw error;
         }
-        await onNotebookRealtime();await refreshUnverified();toast('Merge verified');
+        await onNotebookRealtime();
+        markOwnedElements([suggestion.proposed_result]);
+        await refreshUnverified();toast('Merge verified');
       }catch(error){button.disabled=false;setCloudStatus('Verification failed: '+(error.message||'unknown error'));}
     }));
     if(document.querySelector('#elements.view:not(.hidden)'))renderElements();
