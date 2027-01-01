@@ -105,6 +105,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       </div>
       <div class="small" id="elementSummary"></div>
       <div id="elementList" class="element-search-list"></div>
+      <button type="button" id="elementLoadMore" class="hidden" style="margin-top:12px">Load more elements</button>
       <div id="elementEmpty" class="empty hidden">No matching elements.</div>
     </div>
     <div class="panel hidden" id="elementDetailPanel">
@@ -236,7 +237,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   const $ = id => document.getElementById(id);
   function freshState(){ return {recipes: starterRecipes.map((r,i)=>({id:i+1,a:r[0],b:r[1],result:r[2],status:r[3],createdAt:new Date().toISOString()})), unverified:[], nextId:starterRecipes.length+1}; }
   function loadState(){ try { const raw=localStorage.getItem(STORE_KEY); if(raw){const parsed=JSON.parse(raw); if(Array.isArray(parsed.recipes)){const recipes=parsed.recipes.map(r=>({...r}));const unverified=Array.isArray(parsed.unverified)?parsed.unverified.map(r=>({...r})):[];const maxId=recipes.reduce((max,r)=>Math.max(max,Number(r.id)||0),0);return {recipes,unverified,nextId:Math.max(Number(parsed.nextId)||1,maxId+1)};} } } catch(e){} return freshState(); }
-  function persist(){ localStorage.setItem(STORE_KEY,JSON.stringify(state)); updateStats(); if(document.querySelector('#elements.view:not(.hidden)'))renderElements(); }
+  function persist(){ invalidateElementIndex(); localStorage.setItem(STORE_KEY,JSON.stringify(state)); updateStats(); if(document.querySelector('#elements.view:not(.hidden)'))renderElements(); }
   function exactPairKey(a,b){ return a < b ? JSON.stringify([a,b]) : JSON.stringify([b,a]); }
   function mergeSubmissionKey(a,b,result){return exactPairKey(a,b);}
   function makeUnverifiedId(){return 'local-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
@@ -302,6 +303,14 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     $('testedCount').textContent=new Set(verifiedRows.map(r=>exactPairKey(r.a,r.b))).size;
   }
   let selectedElementName = null;
+  const ELEMENTS_PAGE_SIZE = 100;
+  let elementVisibleLimit = ELEMENTS_PAGE_SIZE;
+  let elementIndexCache = null;
+  function invalidateElementIndex(){elementIndexCache=null;}
+  function getElementIndex(){
+    if(!elementIndexCache)elementIndexCache=collectElementIndex();
+    return elementIndexCache;
+  }
   function getElementSourceRows(){
     const localUnverified=state.unverified.map(row=>({...row,status:'unverified'}));
     const remoteUnverified=pendingSuggestionRows.map(row=>({a:row.ingredient_a,b:row.ingredient_b,result:row.proposed_result,status:'unverified'}));
@@ -346,12 +355,13 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     const summary=$('pathInventorySummary');
     if(summary)summary.textContent='Starting elements: '+ownedElements.size+' (includes Water, Earth, Wind, Fire).';
   }
-  function renderElements(){
+  function renderElements(resetPage=false){
+    if(resetPage)elementVisibleLimit=ELEMENTS_PAGE_SIZE;
     const query=$('elementSearch').value;
     const sensitive=$('elementCase').checked;
     const sortMode=$('elementSort').value;
     const filter=$('elementFilter').value;
-    const all=collectElementIndex();
+    const all=getElementIndex();
     const matches=all.filter(item=>{
       const got=ownedElements.has(item.name);
       if(filter==='got'&&!got)return false;
@@ -369,12 +379,15 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       if(sortMode==='reverseAlphabetical')return -compareAlphabeticalName(left.name,right.name);
       return compareAlphabeticalName(left.name,right.name);
     });
-    $('elementSummary').textContent=matches.length+' of '+all.length+' exact element names · '+ownedElements.size+' marked got';
-    $('elementList').innerHTML=matches.map(item=>{
+    const visibleMatches=matches.slice(0,elementVisibleLimit);
+    $('elementSummary').textContent='Showing '+visibleMatches.length+' of '+matches.length+' matching elements · '+all.length+' exact element names · '+ownedElements.size+' marked got';
+    $('elementList').innerHTML=visibleMatches.map(item=>{
       const got=ownedElements.has(item.name);
       const base=isBaseStarter(item.name);
       return '<div class="element-index-entry"><button type="button" class="element-index-row" data-element-name="'+htmlEscape(item.name)+'"><span class="element">'+htmlEscape(item.name)+'</span><span class="element-index-count">'+item.rows.length+' recipes</span></button><button type="button" class="element-owned-toggle'+(got?' owned':'')+'" data-toggle-owned="'+htmlEscape(item.name)+'"'+(base?' disabled':'')+'>'+(base?'Base':got?'Got':'Mark')+'</button></div>';
     }).join('');
+    $('elementLoadMore').classList.toggle('hidden',visibleMatches.length>=matches.length);
+    $('elementLoadMore').textContent='Load '+Math.min(ELEMENTS_PAGE_SIZE,matches.length-visibleMatches.length)+' more elements';
     $('elementEmpty').classList.toggle('hidden',matches.length!==0);
     const selected=all.find(item=>item.name===selectedElementName);
     $('elementDetailPanel').classList.toggle('hidden',!selected);
@@ -390,10 +403,14 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       ).join('');
     }
   }
-  $('elementSearch').addEventListener('input',renderElements);
-  $('elementCase').addEventListener('change',renderElements);
-  $('elementSort').addEventListener('change',renderElements);
-  $('elementFilter').addEventListener('change',renderElements);
+  $('elementSearch').addEventListener('input',()=>renderElements(true));
+  $('elementCase').addEventListener('change',()=>renderElements(true));
+  $('elementSort').addEventListener('change',()=>renderElements(true));
+  $('elementFilter').addEventListener('change',()=>renderElements(true));
+  $('elementLoadMore').addEventListener('click',()=>{
+    elementVisibleLimit+=ELEMENTS_PAGE_SIZE;
+    renderElements();
+  });
   $('clearOwnedElements').addEventListener('click',()=>{
     ownedElements=new Set(BASE_STARTERS);
     saveOwnedElements();
@@ -747,6 +764,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     renderUnverified();
   }
   function applyNotebookState(notebook) {
+    invalidateElementIndex();
     state = stateFromNotebook(notebook);
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
     renderNotebookState();
@@ -862,9 +880,10 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       }
       pendingSuggestionRows=allRows;
     }
+    invalidateElementIndex();
     updateStats();
     renderUnverified();
-    if(document.querySelector('#elements.view:not(.hidden)'))renderElements();
+    if(document.querySelector('#elements.view:not(.hidden)'))renderElements(true);
   }
   function renderUnverified() {
     const canReview=cloudRole==='owner';
