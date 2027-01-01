@@ -552,9 +552,9 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     try{
       await refreshUnverified();
       const parsed=parseMergeBatch(),result=classifyBatch(parsed,knownMergePairs());
-      for(const merge of result.entries)state.recipes.push({id:state.nextId++,...merge,status:'confirmed',createdAt:new Date().toISOString()});
       if(result.entries.length){
         await recordRecipeContributions(result.entries);
+        for(const merge of result.entries)state.recipes.push({id:state.nextId++,...merge,status:'confirmed',createdAt:new Date().toISOString()});
         markOwnedElements(result.entries.map(merge=>merge.result));
         persist();renderRecipes();renderUnverified();
       }
