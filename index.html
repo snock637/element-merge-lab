@@ -1396,6 +1396,8 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
         updated_at:new Date().toISOString()
       },{onConflict:'user_id'});
       if(error) throw error;
+      const {error:publishError}=await cloudClient.rpc('register_public_notebook_for_submissions');
+      if(publishError)throw publishError;
       pendingLocalMerge=false;
       ownerDirty=false;
       startOwnerRealtime(cloudUser.id);
