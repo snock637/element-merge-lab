@@ -56,12 +56,6 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       <button class="primary" id="robloxLinkButton">Link Roblox</button>
       <button class="danger hidden" id="robloxUnlinkButton">Unlink</button>
     </div>
-    <div class="panel hidden" id="sharingControls">
-      <h2>Invite a friend</h2>
-      <div class="row"><input id="inviteMemberId" autocomplete="off" placeholder="Friend’s Supabase account ID" style="flex:1;min-width:220px"><button class="primary" id="addMember">Invite as suggestor</button></div>
-      <p class="small" id="memberSummary"></p>
-      <div id="memberRows"></div>
-    </div>
   </section>
   <div class="stats">
     <div class="stat"><b id="recipeCount">0</b><span>Total recipes (verified + unverified)</span></div>
@@ -76,7 +70,21 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     <button class="tab" data-tab="candidates">Candidate generator</button>
     <button class="tab" data-tab="shortest">Shortest path</button>
     <button class="tab hidden" id="leaderboardTab" data-tab="leaderboard">Leaderboard</button>
+    <button class="tab hidden" id="usersTab" data-tab="users">Users</button>
   </nav>
+
+  <section id="users" class="view hidden">
+    <div class="panel">
+      <h2>Notebook users</h2>
+      <p class="small">Owner-only controls. Moderators can verify submitted merges but cannot manage users or reject submissions.</p>
+      <div class="row">
+        <input id="inviteMemberId" autocomplete="off" placeholder="Friend’s Supabase account ID" style="flex:1;min-width:220px">
+        <button class="primary" id="addMember">Invite as suggestor</button>
+      </div>
+      <p class="small" id="usersSummary"></p>
+      <div id="memberRows"></div>
+    </div>
+  </section>
 
   <section id="recipes" class="view">
     <div class="panel">
@@ -490,7 +498,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     selectedElementName=button.dataset.elementName;
     renderElements();
   });
-  function showTab(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); if(tab==='recipes')renderRecipes(); if(tab==='elements')renderElements(); if(tab==='leaderboard')refreshLeaderboard();}
+  function showTab(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); if(tab==='recipes')renderRecipes(); if(tab==='elements')renderElements(); if(tab==='leaderboard')refreshLeaderboard(); if(tab==='users'&&cloudRole==='owner')refreshMembers();}
   document.querySelectorAll('.tab[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
   function renderRecipes(){
     const q=$('recipeSearch').value; const sensitive=$('caseSearch').checked; const filter=$('statusFilter').value; const sortMode=$('recipeSort').value;
@@ -510,12 +518,12 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       return group||compareRecipeFields(left,right,compareAlphabeticalName);
     });
     $('recipeRows').innerHTML=rows.map(r=>{
-      const actions=cloudRole==='member'?'<span class="small">Owner managed</span>':`<button class="danger" data-delete="${r.id}" aria-label="Delete recipe">Delete</button>`;
+      const actions=(cloudRole==='member'||cloudRole==='moderator')?'<span class="small">Owner managed</span>':`<button class="danger" data-delete="${r.id}" aria-label="Delete recipe">Delete</button>`;
       return `<tr><td class="element">${htmlEscape(r.a)}</td><td class="element">${htmlEscape(r.b)}</td><td class="element">${htmlEscape(r.result)}</td><td><span class="status ${r.status==='experiment'?'test':''}">${r.status==='experiment'?'Experiment':'Confirmed'}</span></td><td>${actions}</td></tr>`;
     }).join('');
     $('recipeEmpty').classList.toggle('hidden',rows.length!==0);
     document.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>{
-      if(cloudRole==='member'){toast('Only the notebook owner can change shared recipes');return;}
+      if(cloudRole==='member'||cloudRole==='moderator'){toast('Only the notebook owner can change shared recipes');return;}
       state.recipes=state.recipes.filter(r=>r.id!==Number(b.dataset.delete));persist();renderRecipes();toast('Recipe deleted');
     }));
   }
@@ -565,7 +573,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     }catch(error){setCloudStatus('Batch failed: '+(error.message||'unknown error'));}
   }
   async function addBatchToUnverified(){
-    if(cloudRole!=='owner'&&cloudRole!=='member'){toast('Sign in as the notebook owner or an invited suggestor');return;}
+    if(!['owner','member','moderator'].includes(cloudRole)){toast('Sign in as the notebook owner or an invited user');return;}
     try{
       await refreshUnverified();
       const parsed=parseMergeBatch(),result=classifyBatch(parsed,knownMergePairs());
@@ -928,7 +936,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
 
   function setCloudStatus(message) {
     $('cloudStatus').textContent = message;
-    $('connectionStatus').textContent = cloudRole === 'owner' ? 'Shared notebook · Owner' : cloudRole === 'member' ? 'Shared notebook · Suggestor' : cloudUser ? 'Signed in · No shared notebook' : 'Local only · Saved in this browser';
+    $('connectionStatus').textContent = cloudRole === 'owner' ? 'Shared notebook · Owner' : cloudRole === 'moderator' ? 'Shared notebook · Moderator' : cloudRole === 'member' ? 'Shared notebook · Suggestor' : cloudUser ? 'Signed in · No shared notebook' : 'Local only · Saved in this browser';
   }
   function stateFromNotebook(value) {
     const recipes = value && Array.isArray(value.recipes) ? value.recipes.map(r => ({...r})) : [];
@@ -1006,15 +1014,17 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     $('cloudGoogleSignIn').disabled = googleLinked;
     $('cloudGoogleSignIn').textContent = googleLinked ? 'Google connected' : (signedIn ? 'Connect Google to this account' : 'Continue with Google');
     $('cloudCreateNotebook').classList.toggle('hidden', !signedIn || cloudRole !== 'local');
-    $('sharingControls').classList.add('hidden');
     $('accountIdentity').classList.toggle('hidden', !signedIn);
     $('robloxLinkRow').classList.toggle('hidden', !signedIn);
     $('accountUserId').textContent = signedIn ? cloudUser.id : '';
-    $('bulkTab').classList.toggle('hidden', cloudRole !== 'owner' && cloudRole !== 'member');
-    $('leaderboardTab').classList.toggle('hidden', cloudRole !== 'owner' && cloudRole !== 'member');
+    const sharedAccess = cloudRole === 'owner' || cloudRole === 'member' || cloudRole === 'moderator';
+    $('bulkTab').classList.toggle('hidden', !sharedAccess);
+    $('leaderboardTab').classList.toggle('hidden', !sharedAccess);
+    $('usersTab').classList.toggle('hidden', cloudRole !== 'owner');
     $('bulkVerify').classList.toggle('hidden', cloudRole !== 'owner');
-    $('bulkUnverified').classList.toggle('hidden', cloudRole !== 'owner' && cloudRole !== 'member');
-    if (cloudRole !== 'owner' && cloudRole !== 'member' && document.querySelector('#add.view:not(.hidden)')) showTab('recipes');
+    $('bulkUnverified').classList.toggle('hidden', !sharedAccess);
+    if (cloudRole !== 'owner' && document.querySelector('#users.view:not(.hidden)')) showTab('recipes');
+    if (!sharedAccess && document.querySelector('#add.view:not(.hidden)')) showTab('recipes');
     renderRecipes();
     renderUnverified();
   }
@@ -1052,7 +1062,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   }
   async function refreshLeaderboard() {
     const status=$('leaderboardStatus');
-    if(!cloudClient || !cloudUser || !cloudOwnerId || (cloudRole!=='owner'&&cloudRole!=='member')) {
+    if(!cloudClient || !cloudUser || !cloudOwnerId || !['owner','member','moderator'].includes(cloudRole)) {
       status.textContent='Sign in and join the shared notebook to view its leaderboard.';
       $('leaderboardRows').innerHTML='';
       $('leaderboardEmpty').classList.add('hidden');
@@ -1131,21 +1141,33 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     const {data,error} = await cloudClient.from('notebook_members').select('member_id,role').eq('notebook_owner',cloudUser.id).order('member_id');
     if (error) throw error;
     const members = data || [];
-    $('memberSummary').textContent = members.length+' invited member'+(members.length===1?'':'s')+'.';
-    $('memberRows').innerHTML = members.length ? members.map(m =>
-      '<div class="candidate"><span class="element">'+htmlEscape(m.member_id)+' · '+htmlEscape(m.role)+'</span><button class="danger" data-remove-member="'+htmlEscape(m.member_id)+'">Remove</button></div>'
-    ).join('') : '<div class="small">No friends invited yet.</div>';
+    $('usersSummary').textContent = members.length+' invited user'+(members.length===1?'':'s')+'. Promote trusted users to moderator to let them verify submitted merges.';
+    $('memberRows').innerHTML = members.length ? members.map(m => {
+      const isModerator=m.role==='moderator';
+      const roleLabel=isModerator?'Moderator':'Suggestor';
+      const roleAction=isModerator?'Make suggestor':'Promote to moderator';
+      return '<div class="candidate"><div><span class="element">'+htmlEscape(m.member_id)+'</span><div class="small">'+roleLabel+'</div></div><div class="row"><button data-set-member-role="'+htmlEscape(m.member_id)+'" data-next-role="'+(isModerator?'suggestor':'moderator')+'">'+roleAction+'</button><button class="danger" data-remove-member="'+htmlEscape(m.member_id)+'">Remove</button></div></div>';
+    }).join('') : '<div class="small">No users invited yet.</div>';
+    document.querySelectorAll('[data-set-member-role]').forEach(button => button.addEventListener('click',async()=>{
+      button.disabled=true;
+      const memberId=button.dataset.setMemberRole;
+      const role=button.dataset.nextRole;
+      const {error}=await cloudClient.rpc('set_notebook_member_role',{p_member_id:memberId,p_role:role});
+      if(error){button.disabled=false;setCloudStatus('Could not update user role: '+error.message);return;}
+      await refreshMembers();
+      setCloudStatus(role==='moderator'?'User promoted to moderator.':'Moderator changed back to suggestor.');
+    }));
     document.querySelectorAll('[data-remove-member]').forEach(button => button.addEventListener('click',async()=>{
       const memberId=button.dataset.removeMember;
       const {error}=await cloudClient.from('notebook_members').delete().eq('notebook_owner',cloudUser.id).eq('member_id',memberId);
-      if(error){setCloudStatus('Could not remove member: '+error.message);return;}
+      if(error){setCloudStatus('Could not remove user: '+error.message);return;}
       await refreshMembers();
-      setCloudStatus('Member access removed.');
+      setCloudStatus('User access removed.');
     }));
   }
   async function refreshUnverified() {
     pendingSuggestionRows=[];
-    if(cloudClient&&cloudUser&&cloudOwnerId&&(cloudRole==='owner'||cloudRole==='member')){
+    if(cloudClient&&cloudUser&&cloudOwnerId&&['owner','member','moderator'].includes(cloudRole)){
       const allRows=[];let offset=0;
       while(true){
         const {data,error}=await cloudClient.from('notebook_suggestions')
@@ -1164,13 +1186,14 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     if(document.querySelector('#elements.view:not(.hidden)'))renderElements(true);
   }
   function renderUnverified() {
-    const canReview=cloudRole==='owner';
+    const canReview=cloudRole==='owner'||cloudRole==='moderator';
+    const canReject=cloudRole==='owner';
     const localRows=state.unverified.slice().reverse().map(merge=>{
-      const controls=canReview?'<div class="row"><button class="primary" data-verify-local="'+htmlEscape(merge.id)+'">Verify</button><button class="danger" data-reject-local="'+htmlEscape(merge.id)+'">Reject</button></div>':'';
+      const controls=cloudRole==='owner'?'<div class="row"><button class="primary" data-verify-local="'+htmlEscape(merge.id)+'">Verify</button><button class="danger" data-reject-local="'+htmlEscape(merge.id)+'">Reject</button></div>':'';
       return '<div class="candidate"><div><span class="element">'+htmlEscape(merge.a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.result)+'</b></div>'+controls+'</div>';
     });
     const suggestionRows=pendingSuggestionRows.map(merge=>{
-      const controls=canReview?'<div class="row"><button class="primary" data-verify-suggestion="'+htmlEscape(merge.id)+'">Verify</button><button class="danger" data-reject-suggestion="'+htmlEscape(merge.id)+'">Reject</button></div>':'';
+      const controls=canReview?'<div class="row"><button class="primary" data-verify-suggestion="'+htmlEscape(merge.id)+'">Verify</button>'+(canReject?'<button class="danger" data-reject-suggestion="'+htmlEscape(merge.id)+'">Reject</button>':'')+'</div>':'';
       return '<div class="candidate"><div><span class="element">'+htmlEscape(merge.ingredient_a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.ingredient_b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.proposed_result)+'</b></div>'+controls+'</div>';
     });
     const rows=localRows.concat(suggestionRows);
@@ -1204,15 +1227,8 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       const suggestion=pendingSuggestionRows.find(item=>String(item.id)===button.dataset.verifySuggestion);
       if(!suggestion){await refreshUnverified();return;}
       try{
-        const exists=state.recipes.some(recipe=>recipe.status==='confirmed'&&mergeSubmissionKey(recipe.a,recipe.b,recipe.result)===mergeSubmissionKey(suggestion.ingredient_a,suggestion.ingredient_b,suggestion.proposed_result));
-        if(exists){
-          const {error}=await cloudClient.from('notebook_suggestions').update({status:'approved'}).eq('id',suggestion.id).eq('notebook_id',cloudUser.id);
-          if(error)throw error;
-        }else{
-          const {error}=await cloudClient.rpc('approve_notebook_suggestion',{p_suggestion_id:suggestion.id});
-          if(error)throw error;
-        }
-        await recordApprovedSuggestionContribution(suggestion);
+        const {error}=await cloudClient.rpc('approve_notebook_suggestion_by_reviewer',{p_suggestion_id:String(suggestion.id)});
+        if(error)throw error;
         await onNotebookRealtime();
         markOwnedElements([suggestion.proposed_result]);
         await refreshUnverified();
@@ -1296,7 +1312,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       .select('notebook_owner,role').eq('member_id',user.id).limit(1).maybeSingle();
     if (membershipError) throw membershipError;
     if (membership) {
-      cloudRole='member';
+      cloudRole=membership.role==='moderator'?'moderator':'member';
       cloudOwnerId=membership.notebook_owner;
       updateCloudButtons();
       const row=await fetchSharedNotebook(cloudOwnerId);
@@ -1306,7 +1322,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       applyNotebookState(row.notebook);
       startOwnerRealtime(cloudOwnerId);
       await refreshUnverified();
-      setCloudStatus('Invited member · Live sync is on.');
+      setCloudStatus(cloudRole==='moderator'?'Moderator access · Live sync is on.':'Invited member · Live sync is on.');
       return;
     }
 
