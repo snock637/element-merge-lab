@@ -288,19 +288,32 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     if(!recipeGraphemeSegmenter)return Array.from(value).length;
     let count=0;for(const _ of recipeGraphemeSegmenter.segment(value))count++;return count;
   }
-  function getTargetSuggestions(query,recipes){
+  function getTargetSuggestions(query){
     if(query.length===0)return [];
     const lowerQuery=query.toLowerCase();
-    const names=[...new Set(recipes.flatMap(recipe=>[recipe.a,recipe.b,recipe.result]).filter(name=>typeof name==='string'&&name.length>0))];
-    return names.filter(name=>name.toLowerCase().includes(lowerQuery)).sort((left,right)=>{
-      const leftIndex=left.toLowerCase().indexOf(lowerQuery),rightIndex=right.toLowerCase().indexOf(lowerQuery);
-      if(left===query)return right===query?0:-1;if(right===query)return 1;
-      if(leftIndex!==rightIndex)return leftIndex-rightIndex;
-      const leftLength=recipeCharacterCount(left)-recipeCharacterCount(query),rightLength=recipeCharacterCount(right)-recipeCharacterCount(query);
-      if(leftLength!==rightLength)return leftLength-rightLength;
-      const leftCase=left.startsWith(query)?0:1,rightCase=right.startsWith(query)?0:1;
-      return leftCase-rightCase||compareCaseInsensitiveText(left,right);
-    }).slice(0,8);
+    const index=getTargetSuggestionIndex();
+    const best=[];
+    const compare=(left,right)=>{
+      if(left.name===query)return right.name===query?0:-1;
+      if(right.name===query)return 1;
+      if(left.matchIndex!==right.matchIndex)return left.matchIndex-right.matchIndex;
+      if(left.length!==right.length)return left.length-right.length;
+      const leftCase=left.name.startsWith(query)?0:1,rightCase=right.name.startsWith(query)?0:1;
+      return leftCase-rightCase||compareCaseInsensitiveText(left.name,right.name);
+    };
+    for(const item of index){
+      const matchIndex=item.lowerName.indexOf(lowerQuery);
+      if(matchIndex<0)continue;
+      const candidate={...item,matchIndex};
+      let position=best.findIndex(existing=>compare(candidate,existing)<0);
+      if(position<0){
+        if(best.length<8)best.push(candidate);
+      }else{
+        best.splice(position,0,candidate);
+        if(best.length>8)best.pop();
+      }
+    }
+    return best.map(item=>item.name);
   }
   function recipeCombinedNameLength(recipe){return recipeCharacterCount(recipe.a)+recipeCharacterCount(recipe.b)+recipeCharacterCount(recipe.result);}
   function recipeHasSpecialName(recipe){return ![recipe.a,recipe.b,recipe.result].every(isOrdinarySortName);}
@@ -317,10 +330,21 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   const ELEMENTS_PAGE_SIZE = 100;
   let elementVisibleLimit = ELEMENTS_PAGE_SIZE;
   let elementIndexCache = null;
-  function invalidateElementIndex(){elementIndexCache=null;}
+  let targetSuggestionIndex = null;
+  function invalidateElementIndex(){elementIndexCache=null;targetSuggestionIndex=null;}
   function getElementIndex(){
     if(!elementIndexCache)elementIndexCache=collectElementIndex();
     return elementIndexCache;
+  }
+  function getTargetSuggestionIndex(){
+    if(!targetSuggestionIndex){
+      targetSuggestionIndex=getElementIndex().map(item=>({
+        name:item.name,
+        lowerName:item.name.toLowerCase(),
+        length:recipeCharacterCount(item.name)
+      }));
+    }
+    return targetSuggestionIndex;
   }
   function getElementSourceRows(){
     const localUnverified=state.unverified.map(row=>({...row,status:'unverified'}));
@@ -640,14 +664,17 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   function renderTargetSuggestions(){
     const query=$('pathTarget').value;
     if(query.length===0){hideTargetSuggestions();return;}
-    const suggestionRows=getElementSourceRows();
-    const matches=getTargetSuggestions(query,suggestionRows);
+    const matches=getTargetSuggestions(query);
     if(matches.length===0){hideTargetSuggestions();return;}
     $('pathTargetSuggestions').innerHTML=matches.map(name=>`<button type="button" class="autocomplete-option" role="option" data-target-name="${htmlEscape(name)}">${htmlEscape(name)}</button>`).join('');
     $('pathTargetSuggestions').classList.remove('hidden');
     $('pathTarget').setAttribute('aria-expanded','true');
   }
-  $('pathTarget').addEventListener('input',renderTargetSuggestions);
+  let targetSuggestionTimer=null;
+  $('pathTarget').addEventListener('input',()=>{
+    clearTimeout(targetSuggestionTimer);
+    targetSuggestionTimer=setTimeout(renderTargetSuggestions,90);
+  });
   $('pathTarget').addEventListener('keydown',event=>{
     if(event.key==='Escape'){hideTargetSuggestions();return;}
     if(event.key==='ArrowDown'&&!$('pathTargetSuggestions').classList.contains('hidden')){
