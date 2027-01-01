@@ -1238,9 +1238,8 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       const starButton=canStar
         ? '<button type="button" class="star-button'+(stats.mine?' active':'')+'" data-star-a="'+htmlEscape(merge.a)+'" data-star-b="'+htmlEscape(merge.b)+'" aria-label="'+(stats.mine?'Remove your star':'Star this merge')+'" title="'+(stats.mine?'Remove your star':'Star this merge')+'" aria-pressed="'+stats.mine+'">'+(stats.mine?'★':'☆')+' '+stats.count+'</button>'
         : '<span class="small">★ '+stats.count+'</span>';
-      const controls=cloudRole==='owner'
-        ? '<button class="primary" data-verify-local="'+htmlEscape(merge.id)+'">Verify</button><button class="danger" data-reject-local="'+htmlEscape(merge.id)+'">Reject</button>'
-        : '';
+      const controls=(canReview?'<button class="primary" data-verify-local="'+htmlEscape(merge.id)+'">Verify</button>':'')
+        +(canReject?'<button class="danger" data-reject-local="'+htmlEscape(merge.id)+'">Reject</button>':'');
       const html='<div class="candidate'+(stats.count>0?' community-starred':'')+'"><div><span class="element">'+htmlEscape(merge.a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.result)+'</b></div><div class="row">'+starButton+controls+'</div></div>';
       rows.push({count:stats.count,html});
     }
@@ -1257,8 +1256,24 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     rows.sort((a,b)=>b.count-a.count);
     $('unverifiedEmpty').classList.toggle('hidden',rows.length!==0);
     $('unverifiedList').innerHTML=rows.map(item=>item.html).join('');
-    document.querySelectorAll('[data-verify-local]').forEach(button=>button.addEventListener('click',()=>{
+    document.querySelectorAll('[data-verify-local]').forEach(button=>button.addEventListener('click',async()=>{
       const merge=state.unverified.find(item=>String(item.id)===button.dataset.verifyLocal);if(!merge)return;
+      if(cloudRole==='moderator'){
+        button.disabled=true;
+        try{
+          const {error}=await cloudClient.rpc('approve_owner_notebook_pending_merge',{p_merge_id:String(merge.id)});
+          if(error)throw error;
+          await onNotebookRealtime();
+          await refreshUnverified();
+          markOwnedElements([merge.result]);
+          toast('Merge verified');
+        }catch(error){
+          button.disabled=false;
+          setCloudStatus('Verification failed: '+(error.message||'unknown error'));
+        }
+        return;
+      }
+      if(cloudRole!=='owner')return;
       const signature=mergeSubmissionKey(merge.a,merge.b,merge.result);
       if(!state.recipes.some(recipe=>recipe.status==='confirmed'&&mergeSubmissionKey(recipe.a,recipe.b,recipe.result)===signature)){
         state.recipes.push({id:state.nextId++,a:merge.a,b:merge.b,result:merge.result,status:'confirmed',createdAt:new Date().toISOString()});
