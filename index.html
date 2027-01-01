@@ -552,13 +552,15 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     try{
       await refreshUnverified();
       const parsed=parseMergeBatch(),result=classifyBatch(parsed,knownMergePairs());
+      let leaderboardWarning='';
       if(result.entries.length){
-        await recordRecipeContributions(result.entries);
+        try{await recordRecipeContributions(result.entries);}
+        catch(error){leaderboardWarning=' Leaderboard tracking unavailable; recipes were still saved.';}
         for(const merge of result.entries)state.recipes.push({id:state.nextId++,...merge,status:'confirmed',createdAt:new Date().toISOString()});
         markOwnedElements(result.entries.map(merge=>merge.result));
         persist();renderRecipes();renderUnverified();
       }
-      $('bulkSummary').textContent=`Verified ${result.entries.length}; ${result.duplicates} duplicates; ${parsed.tooLong} over 50 chars; ${parsed.invalid} invalid.`;
+      $('bulkSummary').textContent=`Verified ${result.entries.length}; ${result.duplicates} duplicates; ${parsed.tooLong} over 50 chars; ${parsed.invalid} invalid.`+leaderboardWarning;
       toast(`Added ${result.entries.length} to Verified`);
     }catch(error){setCloudStatus('Batch failed: '+(error.message||'unknown error'));}
   }
@@ -570,14 +572,14 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       if(cloudRole==='owner'){
         for(const merge of result.entries)state.unverified.push({id:makeUnverifiedId(),...merge,createdAt:new Date().toISOString()});
         if(result.entries.length){
-          await recordRecipeContributions(result.entries);
+          try{await recordRecipeContributions(result.entries);}catch(error){}
           persist();renderUnverified();
         }
       }else if(result.entries.length){
         const rows=result.entries.map(merge=>({notebook_id:cloudOwnerId,user_id:cloudUser.id,ingredient_a:merge.a,ingredient_b:merge.b,proposed_result:merge.result,status:'experiment'}));
         const {error}=await cloudClient.from('notebook_suggestions').insert(rows);
         if(error)throw error;
-        await recordRecipeContributions(result.entries);
+        try{await recordRecipeContributions(result.entries);}catch(error){}
         await refreshUnverified();
       }
       $('bulkSummary').textContent=`Unverified ${result.entries.length}; ${result.duplicates} duplicates; ${parsed.tooLong} over 50 chars; ${parsed.invalid} invalid.`;
