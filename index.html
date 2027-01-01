@@ -569,20 +569,23 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     try{
       await refreshUnverified();
       const parsed=parseMergeBatch(),result=classifyBatch(parsed,knownMergePairs());
+      let leaderboardWarning='';
       if(cloudRole==='owner'){
-        for(const merge of result.entries)state.unverified.push({id:makeUnverifiedId(),...merge,createdAt:new Date().toISOString()});
+        for(const merge of result.entries)state.unverified.push({id:makeUnverifiedId(),...merge,user_id:cloudUser.id,createdAt:new Date().toISOString()});
         if(result.entries.length){
-          try{await recordRecipeContributions(result.entries);}catch(error){}
+          try{await recordRecipeContributions(result.entries);}
+          catch(error){leaderboardWarning=' Leaderboard tracking failed: '+(error.message||'unknown error');}
           persist();renderUnverified();
         }
       }else if(result.entries.length){
         const rows=result.entries.map(merge=>({notebook_id:cloudOwnerId,user_id:cloudUser.id,ingredient_a:merge.a,ingredient_b:merge.b,proposed_result:merge.result,status:'experiment'}));
         const {error}=await cloudClient.from('notebook_suggestions').insert(rows);
         if(error)throw error;
-        try{await recordRecipeContributions(result.entries);}catch(error){}
+        try{await recordRecipeContributions(result.entries);}
+        catch(error){leaderboardWarning=' Leaderboard tracking failed: '+(error.message||'unknown error');}
         await refreshUnverified();
       }
-      $('bulkSummary').textContent=`Unverified ${result.entries.length}; ${result.duplicates} duplicates; ${parsed.tooLong} over 50 chars; ${parsed.invalid} invalid.`;
+      $('bulkSummary').textContent=`Unverified ${result.entries.length}; ${result.duplicates} duplicates; ${parsed.tooLong} over 50 chars; ${parsed.invalid} invalid.`+leaderboardWarning;
       toast(`Added ${result.entries.length} to Unverified`);
     }catch(error){setCloudStatus('Batch failed: '+(error.message||'unknown error'));}
   }
@@ -1015,14 +1018,37 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     renderRecipes();
     renderUnverified();
   }
+  function recipeContributionKey(entry) {
+    return JSON.stringify([mergeSubmissionKey(entry.a,entry.b,entry.result)]);
+  }
   async function recordRecipeContributions(entries) {
     if (!cloudClient || !cloudUser || !cloudOwnerId || !entries.length) return;
     const rows=entries.map(entry=>({
       notebook_owner:cloudOwnerId,
       user_id:cloudUser.id,
-      recipe_key:JSON.stringify([mergeSubmissionKey(entry.a,entry.b,entry.result)])
+      recipe_key:recipeContributionKey(entry)
     }));
     const {error}=await cloudClient.from('recipe_contributions').upsert(rows,{onConflict:'notebook_owner,user_id,recipe_key',ignoreDuplicates:true});
+    if(error)throw error;
+  }
+  async function removeRecipeContribution(userId,entry) {
+    if(!cloudClient || !cloudUser || cloudRole!=='owner' || !userId)return;
+    const {error}=await cloudClient.rpc('remove_recipe_contribution',{
+      p_user_id:userId,
+      p_recipe_key:recipeContributionKey(entry)
+    });
+    if(error)throw error;
+  }
+  async function recordApprovedSuggestionContribution(suggestion) {
+    if(!cloudClient || !cloudUser || cloudRole!=='owner')return;
+    const {error}=await cloudClient.rpc('record_approved_recipe_contribution',{
+      p_suggestion_id:String(suggestion.id),
+      p_recipe_key:recipeContributionKey({
+        a:suggestion.ingredient_a,
+        b:suggestion.ingredient_b,
+        result:suggestion.proposed_result
+      })
+    });
     if(error)throw error;
   }
   async function refreshLeaderboard() {
@@ -1161,9 +1187,18 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       markOwnedElements([merge.result]);
       persist();renderRecipes();renderUnverified();toast('Merge verified');
     }));
-    document.querySelectorAll('[data-reject-local]').forEach(button=>button.addEventListener('click',()=>{
-      state.unverified=state.unverified.filter(item=>String(item.id)!==button.dataset.rejectLocal);
-      persist();renderUnverified();toast('Merge rejected');
+    document.querySelectorAll('[data-reject-local]').forEach(button=>button.addEventListener('click',async()=>{
+      const merge=state.unverified.find(item=>String(item.id)===button.dataset.rejectLocal);
+      if(!merge)return;
+      try{
+        await removeRecipeContribution(merge.user_id||cloudUser?.id,merge);
+        state.unverified=state.unverified.filter(item=>String(item.id)!==button.dataset.rejectLocal);
+        persist();renderUnverified();
+        if(document.querySelector('#leaderboard.view:not(.hidden)'))await refreshLeaderboard();
+        toast('Merge rejected · leaderboard point removed');
+      }catch(error){
+        setCloudStatus('Merge was not removed from the leaderboard: '+(error.message||'unknown error'));
+      }
     }));
     document.querySelectorAll('[data-verify-suggestion]').forEach(button=>button.addEventListener('click',async()=>{
       button.disabled=true;
@@ -1178,17 +1213,30 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
           const {error}=await cloudClient.rpc('approve_notebook_suggestion',{p_suggestion_id:suggestion.id});
           if(error)throw error;
         }
+        await recordApprovedSuggestionContribution(suggestion);
         await onNotebookRealtime();
         markOwnedElements([suggestion.proposed_result]);
-        await refreshUnverified();toast('Merge verified');
+        await refreshUnverified();
+        if(document.querySelector('#leaderboard.view:not(.hidden)'))await refreshLeaderboard();
+        toast('Merge verified');
       }catch(error){button.disabled=false;setCloudStatus('Verification failed: '+(error.message||'unknown error'));}
     }));
     if(document.querySelector('#elements.view:not(.hidden)'))renderElements();
     document.querySelectorAll('[data-reject-suggestion]').forEach(button=>button.addEventListener('click',async()=>{
       button.disabled=true;
+      const suggestion=pendingSuggestionRows.find(item=>String(item.id)===button.dataset.rejectSuggestion);
       const {error}=await cloudClient.from('notebook_suggestions').update({status:'rejected'}).eq('id',button.dataset.rejectSuggestion).eq('notebook_id',cloudUser.id);
       if(error){button.disabled=false;setCloudStatus('Rejection failed: '+error.message);return;}
-      await refreshUnverified();toast('Merge rejected');
+      try{
+        if(suggestion)await removeRecipeContribution(suggestion.user_id,{
+          a:suggestion.ingredient_a,b:suggestion.ingredient_b,result:suggestion.proposed_result
+        });
+      }catch(cleanupError){
+        setCloudStatus('Merge rejected, but leaderboard cleanup failed: '+(cleanupError.message||'unknown error'));
+      }
+      await refreshUnverified();
+      if(document.querySelector('#leaderboard.view:not(.hidden)'))await refreshLeaderboard();
+      toast('Merge rejected');
     }));
   }
   function startOwnerRealtime(ownerId) {
