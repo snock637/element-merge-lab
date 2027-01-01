@@ -50,6 +50,12 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     </div>
     <p class="small" id="cloudStatus" role="status" aria-live="polite">Not signed in · This device is using local storage.</p>
     <div class="row hidden" id="accountIdentity"><span class="small">Your account ID:</span><code id="accountUserId"></code><button id="copyAccountId">Copy ID</button></div>
+    <div class="row hidden" id="robloxLinkRow" style="margin-top:10px">
+      <span class="small">Roblox account:</span>
+      <span class="small" id="robloxLinkStatus">Not connected</span>
+      <button class="primary" id="robloxLinkButton">Link Roblox</button>
+      <button class="danger hidden" id="robloxUnlinkButton">Unlink</button>
+    </div>
     <div class="panel hidden" id="sharingControls">
       <h2>Invite a friend</h2>
       <div class="row"><input id="inviteMemberId" autocomplete="off" placeholder="Friend’s Supabase account ID" style="flex:1;min-width:220px"><button class="primary" id="addMember">Invite as suggestor</button></div>
@@ -747,6 +753,133 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     showPath(target.length?findShortestPlan(target,starters,experimentalRecipes):null,'experimentalPathSummary','experimentalPathSteps');
   });
 
+  async function refreshRobloxLink() {
+    if (!cloudClient || !cloudUser) return;
+    $('robloxLinkStatus').textContent='Checking link…';
+    const {data,error}=await cloudClient.from('roblox_links')
+      .select('roblox_user_id,username,display_name,profile_url')
+      .eq('user_id',cloudUser.id).maybeSingle();
+    if(error) {
+      $('robloxLinkStatus').textContent = error.code==='42P01' || error.code==='PGRST205'
+        ? 'Setup pending · database migration required'
+        : 'Could not load link · check setup';
+      $('robloxUnlinkButton').classList.add('hidden');
+      return;
+    }
+    if(data) {
+      const label=data.username ? '@'+data.username : 'Roblox user';
+      $('robloxLinkStatus').textContent=label+' · ID '+data.roblox_user_id;
+      $('robloxLinkButton').textContent='Reconnect Roblox';
+      $('robloxUnlinkButton').classList.remove('hidden');
+    } else {
+      $('robloxLinkStatus').textContent='Not connected';
+      $('robloxLinkButton').textContent='Link Roblox';
+      $('robloxUnlinkButton').classList.add('hidden');
+    }
+  }
+  function randomBase64Url(byteLength) {
+    const bytes=new Uint8Array(byteLength);
+    crypto.getRandomValues(bytes);
+    let binary='';
+    bytes.forEach(byte=>binary+=String.fromCharCode(byte));
+    return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }
+  async function startRobloxLink() {
+    if(!cloudClient || !cloudUser) {
+      setCloudStatus('Sign in to Element Merge Lab before linking Roblox.');
+      return;
+    }
+    if(!ROBLOX_CLIENT_ID || ROBLOX_CLIENT_ID.includes('PASTE_')) {
+      $('robloxLinkStatus').textContent='Roblox Client ID is not configured.';
+      return;
+    }
+    try {
+      const verifier=randomBase64Url(64);
+      const stateValue=randomBase64Url(32);
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+      let binary='';
+      new Uint8Array(digest).forEach(byte=>binary+=String.fromCharCode(byte));
+      const challenge=btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+      sessionStorage.setItem('roblox_oauth_verifier',verifier);
+      sessionStorage.setItem('roblox_oauth_state',stateValue);
+      const authorize=new URL('https://apis.roblox.com/oauth/v1/authorize');
+      authorize.search=new URLSearchParams({
+        client_id:ROBLOX_CLIENT_ID,
+        redirect_uri:APP_REDIRECT_URL,
+        scope:'openid profile',
+        response_type:'code',
+        state:stateValue,
+        code_challenge:challenge,
+        code_challenge_method:'S256'
+      }).toString();
+      $('robloxLinkStatus').textContent='Opening Roblox authorization…';
+      window.location.assign(authorize.toString());
+    } catch(error) {
+      $('robloxLinkStatus').textContent='Could not start Roblox linking: '+(error.message||'unknown error');
+    }
+  }
+  async function finishRobloxOAuthCallback() {
+    const callbackUrl=new URL(window.location.href);
+    const code=callbackUrl.searchParams.get('code');
+    const oauthError=callbackUrl.searchParams.get('error');
+    if(!code && !oauthError) return;
+    const returnedState=callbackUrl.searchParams.get('state');
+    const expectedState=sessionStorage.getItem('roblox_oauth_state');
+    const verifier=sessionStorage.getItem('roblox_oauth_verifier');
+    const cleanUrl=()=>{
+      callbackUrl.searchParams.delete('code');
+      callbackUrl.searchParams.delete('state');
+      callbackUrl.searchParams.delete('error');
+      callbackUrl.searchParams.delete('error_description');
+      history.replaceState({},document.title,callbackUrl.pathname+callbackUrl.search+callbackUrl.hash);
+    };
+    if(oauthError) {
+      sessionStorage.removeItem('roblox_oauth_state');
+      sessionStorage.removeItem('roblox_oauth_verifier');
+      cleanUrl();
+      $('robloxLinkStatus').textContent='Roblox authorization was cancelled or declined.';
+      return;
+    }
+    if(!returnedState || !expectedState || returnedState!==expectedState || !verifier) {
+      sessionStorage.removeItem('roblox_oauth_state');
+      sessionStorage.removeItem('roblox_oauth_verifier');
+      cleanUrl();
+      $('robloxLinkStatus').textContent='Roblox link could not be verified. Please try again.';
+      return;
+    }
+    const {data:{session},error:sessionError}=await cloudClient.auth.getSession();
+    if(sessionError || !session) {
+      $('robloxLinkStatus').textContent='Sign in to Element Merge Lab again, then restart Roblox linking.';
+      return;
+    }
+    sessionStorage.removeItem('roblox_oauth_state');
+    sessionStorage.removeItem('roblox_oauth_verifier');
+    cleanUrl();
+    $('robloxLinkStatus').textContent='Verifying Roblox account…';
+    const {data,error}=await cloudClient.functions.invoke('roblox-oauth-complete',{
+      body:{code,code_verifier:verifier,redirect_uri:APP_REDIRECT_URL}
+    });
+    if(error) {
+      let detail='';
+      try { detail=await error.context.json().then(value=>value.error||''); } catch(_){}
+      $('robloxLinkStatus').textContent='Roblox linking failed: '+(detail||error.message||'check backend setup');
+      return;
+    }
+    await refreshRobloxLink();
+    setCloudStatus('Roblox account connected to your Element Merge Lab account.');
+  }
+  $('robloxLinkButton').addEventListener('click',startRobloxLink);
+  $('robloxUnlinkButton').addEventListener('click',async()=>{
+    if(!cloudClient || !cloudUser) return;
+    $('robloxLinkStatus').textContent='Unlinking…';
+    const {error}=await cloudClient.from('roblox_links').delete().eq('user_id',cloudUser.id);
+    if(error) {
+      $('robloxLinkStatus').textContent='Could not unlink Roblox: '+error.message;
+      return;
+    }
+    await refreshRobloxLink();
+  });
+
   function copyText(text){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(()=>toast('Copied')).catch(()=>fallbackCopy(text));else fallbackCopy(text);}
   function fallbackCopy(text){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Copied');}catch(e){toast('Copy unavailable.');}ta.remove();}
 
@@ -754,6 +887,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   const SUPABASE_URL = 'https://xecxmdhpxhbbivxjmval.supabase.co';
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Jt70Z4BpR8S6ObCUDbekWA_cX-qSLi-';
   const APP_REDIRECT_URL = 'https://snock637.github.io/element-merge-lab/';
+  const ROBLOX_CLIENT_ID = '4521056588854534658';
   const LOCAL_BACKUP_KEY = 'element-merge-lab-local-before-sharing-v1';
   let cloudClient = null;
   let cloudUser = null;
@@ -853,6 +987,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     $('cloudCreateNotebook').classList.toggle('hidden', !signedIn || cloudRole !== 'local');
     $('sharingControls').classList.add('hidden');
     $('accountIdentity').classList.toggle('hidden', !signedIn);
+    $('robloxLinkRow').classList.toggle('hidden', !signedIn);
     $('accountUserId').textContent = signedIn ? cloudUser.id : '';
     $('bulkTab').classList.toggle('hidden', cloudRole !== 'owner' && cloudRole !== 'member');
     $('bulkVerify').classList.toggle('hidden', cloudRole !== 'owner');
@@ -1031,6 +1166,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     const previousRole=cloudRole;
     cloudUser=user;
     updateCloudButtons();
+    await refreshRobloxLink();
 
     const {data:owned,error:ownedError}=await cloudClient.from('recipe_notebooks').select('notebook').eq('user_id',user.id).maybeSingle();
     if (ownedError) throw ownedError;
@@ -1122,6 +1258,8 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     clearRealtimeChannels();
     cloudUser=null;
     cloudOwnerId=null;
+    $('robloxLinkStatus').textContent='Not connected';
+    $('robloxUnlinkButton').classList.add('hidden');
     cloudRole='local';
     pendingSuggestionRows=[];
     ownerDirty=false;
@@ -1205,6 +1343,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       if(error)throw error;
       if(data.session)await queueCloudSession(data.session);
       else {updateCloudButtons();setCloudStatus('Not signed in · This device is using local storage.');}
+      await finishRobloxOAuthCallback();
     } catch(error) {
       setCloudStatus('Cloud setup error: '+(error.message||'unknown error'));
     }
