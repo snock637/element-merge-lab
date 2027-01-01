@@ -104,6 +104,8 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
         <label class="check"><input type="checkbox" id="caseSearch"> Case-sensitive search</label>
       </div>
       <div class="tablewrap"><table><thead><tr><th>Ingredient A</th><th>Ingredient B</th><th>Result</th><th>Status</th><th></th></tr></thead><tbody id="recipeRows"></tbody></table></div>
+      <button type="button" id="recipeLoadMore" class="hidden" style="margin-top:12px">Load more recipes</button>
+      <div id="recipeSummary" class="small"></div>
       <div id="recipeEmpty" class="empty hidden">No matching recipes yet.</div>
     </div>
   </section>
@@ -500,7 +502,10 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   });
   function showTab(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); if(tab==='recipes')renderRecipes(); if(tab==='elements')renderElements(); if(tab==='leaderboard')refreshLeaderboard(); if(tab==='users'&&cloudRole==='owner')refreshMembers();}
   document.querySelectorAll('.tab[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
-  function renderRecipes(){
+  const RECIPE_PAGE_SIZE=100;
+  let recipeVisibleLimit=RECIPE_PAGE_SIZE;
+  function renderRecipes(resetPage=false){
+    if(resetPage)recipeVisibleLimit=RECIPE_PAGE_SIZE;
     const q=$('recipeSearch').value; const sensitive=$('caseSearch').checked; const filter=$('statusFilter').value; const sortMode=$('recipeSort').value;
     const rows=state.recipes.filter(r=>{
       if(filter!=='all'&&r.status!==filter)return false;
@@ -517,17 +522,28 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       const group=Number(recipeHasSpecialName(left))-Number(recipeHasSpecialName(right));
       return group||compareRecipeFields(left,right,compareAlphabeticalName);
     });
-    $('recipeRows').innerHTML=rows.map(r=>{
+    const visibleRows=rows.slice(0,recipeVisibleLimit);
+    $('recipeRows').innerHTML=visibleRows.map(r=>{
       const actions=(cloudRole==='member'||cloudRole==='moderator')?'<span class="small">Owner managed</span>':`<button class="danger" data-delete="${r.id}" aria-label="Delete recipe">Delete</button>`;
       return `<tr><td class="element">${htmlEscape(r.a)}</td><td class="element">${htmlEscape(r.b)}</td><td class="element">${htmlEscape(r.result)}</td><td><span class="status ${r.status==='experiment'?'test':''}">${r.status==='experiment'?'Experiment':'Confirmed'}</span></td><td>${actions}</td></tr>`;
     }).join('');
+    $('recipeSummary').textContent='Showing '+visibleRows.length+' of '+rows.length+' matching recipes.';
+    $('recipeLoadMore').classList.toggle('hidden',visibleRows.length>=rows.length);
+    $('recipeLoadMore').textContent='Load '+Math.min(RECIPE_PAGE_SIZE,rows.length-visibleRows.length)+' more recipes';
     $('recipeEmpty').classList.toggle('hidden',rows.length!==0);
-    document.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>{
-      if(cloudRole==='member'||cloudRole==='moderator'){toast('Only the notebook owner can change shared recipes');return;}
-      state.recipes=state.recipes.filter(r=>r.id!==Number(b.dataset.delete));persist();renderRecipes();toast('Recipe deleted');
-    }));
   }
-  $('recipeSearch').addEventListener('input',renderRecipes);$('caseSearch').addEventListener('change',renderRecipes);$('statusFilter').addEventListener('change',renderRecipes);$('recipeSort').addEventListener('change',renderRecipes);
+  $('recipeRows').addEventListener('click',event=>{
+    const button=event.target.closest('[data-delete]');
+    if(!button)return;
+    if(cloudRole==='member'||cloudRole==='moderator'){toast('Only the notebook owner can change shared recipes');return;}
+    state.recipes=state.recipes.filter(r=>r.id!==Number(button.dataset.delete));
+    persist();renderRecipes();toast('Recipe deleted');
+  });
+  $('recipeLoadMore').addEventListener('click',()=>{
+    recipeVisibleLimit+=RECIPE_PAGE_SIZE;
+    renderRecipes();
+  });
+  $('recipeSearch').addEventListener('input',()=>renderRecipes(true));$('caseSearch').addEventListener('change',()=>renderRecipes(true));$('statusFilter').addEventListener('change',()=>renderRecipes(true));$('recipeSort').addEventListener('change',()=>renderRecipes(true));
   function parseMergeBatch(){
     const entries=[];let invalid=0,tooLong=0;
     for(const line of $('bulkRecipes').value.split(/\r?\n/)){
