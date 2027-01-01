@@ -1023,12 +1023,11 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   }
   async function recordRecipeContributions(entries) {
     if (!cloudClient || !cloudUser || !cloudOwnerId || !entries.length) return;
-    const rows=entries.map(entry=>({
-      notebook_owner:cloudOwnerId,
-      user_id:cloudUser.id,
-      recipe_key:recipeContributionKey(entry)
-    }));
-    const {error}=await cloudClient.from('recipe_contributions').upsert(rows,{onConflict:'notebook_owner,user_id,recipe_key',ignoreDuplicates:true});
+    const recipeKeys=[...new Set(entries.map(recipeContributionKey))];
+    const {error}=await cloudClient.rpc('record_recipe_contributions',{
+      p_notebook_owner:cloudOwnerId,
+      p_recipe_keys:recipeKeys
+    });
     if(error)throw error;
   }
   async function removeRecipeContribution(userId,entry) {
