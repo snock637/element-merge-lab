@@ -590,15 +590,17 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
         seenBatchPairs.add(pair);
         const localPending=state.unverified.filter(item=>exactPairKey(item.a,item.b)===pair);
         const remotePending=pendingSuggestionRows.filter(item=>exactPairKey(item.ingredient_a,item.ingredient_b)===pair);
-        const exactLocal=localPending.filter(item=>item.result===entry.result);
         const exactRemote=remotePending.filter(item=>item.proposed_result===entry.result);
         const hasVerified=state.recipes.some(item=>item.status==='confirmed'&&exactPairKey(item.a,item.b)===pair);
         const hasOtherRecipe=state.recipes.some(item=>exactPairKey(item.a,item.b)===pair);
-        if((localPending.length||remotePending.length)&&!exactLocal.length&&!exactRemote.length){
+        // Owner-added pending merges are resolved by ingredient pair. The
+        // result entered in this batch is the result that becomes verified.
+        // Public suggestions still require an exact submitted-result match.
+        if(remotePending.length&&!exactRemote.length&&!localPending.length){
           duplicates++;
           continue;
         }
-        if(hasVerified&&!exactLocal.length&&!exactRemote.length){
+        if(hasVerified&&!localPending.length&&!exactRemote.length){
           duplicates++;
           continue;
         }
@@ -606,7 +608,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
           duplicates++;
           continue;
         }
-        toVerify.push({entry,pair,localPending:exactLocal,remotePending:exactRemote});
+        toVerify.push({entry,pair,localPending,remotePending:exactRemote});
       }
 
       let leaderboardWarning='';
@@ -649,7 +651,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       }
       await refreshUnverified();
       markOwnedElements(toVerify.map(item=>item.entry.result));
-      const verifiedCount=addedLocal+approvedRemote;
+      const verifiedCount=toVerify.length;
       $('bulkSummary').textContent=`Verified ${verifiedCount}; ${duplicates} duplicates; ${parsed.tooLong} over 50 chars; ${parsed.invalid} invalid.`+leaderboardWarning;
       toast(`Verified ${verifiedCount} merge${verifiedCount===1?'':'s'} · removed pending copies`);
     }catch(error){
