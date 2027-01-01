@@ -19,7 +19,6 @@
 .star-button{border-color:#8c753d;color:#f0c674;background:#2b2418;white-space:nowrap}
 .star-button.active{background:#624c1c;border-color:#e0b84e;color:#fff1bd}
 .community-starred{background:rgba(105,78,25,.13);border:1px solid rgba(224,184,78,.55);border-radius:10px;padding:10px;margin:7px 0}
-.community-star-label{color:#f0c674;margin-top:4px}
 :root{color-scheme:dark;--bg:#0b0d12;--panel:#141923;--panel2:#1a2230;--line:#2b3545;--text:#e8edf5;--muted:#9aa8ba;--accent:#77b7ff;--good:#83d6a5;--warn:#f0c674;--bad:#ff8e8e}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172235 0,#0b0d12 55%);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:22px}.eyebrow{color:var(--accent);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:11px}.title{font-size:30px;line-height:1.1;margin:6px 0}.sub{color:var(--muted);max-width:720px}.pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--muted);font-size:12px;white-space:nowrap}
@@ -1233,32 +1232,29 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     const canReview=cloudRole==='owner'||cloudRole==='moderator';
     const canReject=cloudRole==='owner';
     const canStar=!!cloudUser&&['owner','member','moderator','public_submitter'].includes(cloudRole);
-    const localRows=state.unverified.slice().reverse().map(merge=>{
+    const rows=[];
+    for(const merge of state.unverified.slice().reverse()){
       const stats=suggestionStarStats.get(exactPairKey(merge.a,merge.b))||{count:0,mine:false};
-      const starButton=canStar?'<button type="button" class="star-button'+(stats.mine?' active':'')+'" data-star-a="'+htmlEscape(merge.a)+'" data-star-b="'+htmlEscape(merge.b)+'" aria-pressed="'+stats.mine+'">'+(stats.mine?'★ Starred':'☆ Star')+' · '+stats.count+'</button>':'<span class="small">★ '+stats.count+'</span>';
-      const controls=cloudRole==='owner'?'<button class="primary" data-verify-local="'+htmlEscape(merge.id)+'">Verify</button><button class="danger" data-reject-local="'+htmlEscape(merge.id)+'">Reject</button>':'';
-      return '<div class="candidate"><div><span class="element">'+htmlEscape(merge.a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.result)+'</b>'+(stats.count?'<div class="small community-star-label">★ Requested for testing · '+stats.count+' star'+(stats.count===1?'':'s')+'</div>':'')+'</div><div class="row">'+starButton+controls+'</div></div>';
-    });
-    const orderedSuggestions=pendingSuggestionRows.slice().sort((a,b)=>
-      (suggestionStarStats.get(exactPairKey(b.ingredient_a,b.ingredient_b))?.count||0)-(suggestionStarStats.get(exactPairKey(a.ingredient_a,a.ingredient_b))?.count||0)
-    );
-    const suggestionRows=orderedSuggestions.map(merge=>{
+      const starButton=canStar
+        ? '<button type="button" class="star-button'+(stats.mine?' active':'')+'" data-star-a="'+htmlEscape(merge.a)+'" data-star-b="'+htmlEscape(merge.b)+'" aria-label="'+(stats.mine?'Remove your star':'Star this merge')+'" title="'+(stats.mine?'Remove your star':'Star this merge')+'" aria-pressed="'+stats.mine+'">'+(stats.mine?'★':'☆')+' '+stats.count+'</button>'
+        : '<span class="small">★ '+stats.count+'</span>';
+      const controls=cloudRole==='owner'
+        ? '<button class="primary" data-verify-local="'+htmlEscape(merge.id)+'">Verify</button><button class="danger" data-reject-local="'+htmlEscape(merge.id)+'">Reject</button>'
+        : '';
+      const html='<div class="candidate'+(stats.count>0?' community-starred':'')+'"><div><span class="element">'+htmlEscape(merge.a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.result)+'</b></div><div class="row">'+starButton+controls+'</div></div>';
+      rows.push({count:stats.count,html});
+    }
+    for(const merge of pendingSuggestionRows){
       const stats=suggestionStarStats.get(exactPairKey(merge.ingredient_a,merge.ingredient_b))||{count:0,mine:false};
-      const isStarred=stats.count>0;
-      const starButton=canStar?'<button type="button" class="star-button'+(stats.mine?' active':'')+'" data-star-a="'+htmlEscape(merge.ingredient_a)+'" data-star-b="'+htmlEscape(merge.ingredient_b)+'" aria-pressed="'+stats.mine+'">'+(stats.mine?'★ Starred':'☆ Star')+' · '+stats.count+'</button>':'<span class="small">★ '+stats.count+'</span>';
-      const controls=(canReview?'<button class="primary" data-verify-suggestion="'+htmlEscape(merge.id)+'">Verify</button>':'')+(canReject?'<button class="danger" data-reject-suggestion="'+htmlEscape(merge.id)+'">Reject</button>':'');
-      return '<div class="candidate'+(isStarred?' community-starred':'')+'"><div><span class="element">'+htmlEscape(merge.ingredient_a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.ingredient_b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.proposed_result)+'</b>'+(isStarred?'<div class="small community-star-label">★ Requested for testing · '+stats.count+' star'+(stats.count===1?'':'s')+'</div>':'')+'</div><div class="row">'+starButton+controls+'</div></div>';
-    });
-    const rows=[
-      ...state.unverified.map((merge,index)=>({
-        count:suggestionStarStats.get(exactPairKey(merge.a,merge.b))?.count||0,
-        html:localRows[index]
-      })),
-      ...orderedSuggestions.map((merge,index)=>({
-        count:suggestionStarStats.get(exactPairKey(merge.ingredient_a,merge.ingredient_b))?.count||0,
-        html:suggestionRows[index]
-      }))
-    ].sort((a,b)=>b.count-a.count).map(item=>item.html);
+      const starButton=canStar
+        ? '<button type="button" class="star-button'+(stats.mine?' active':'')+'" data-star-a="'+htmlEscape(merge.ingredient_a)+'" data-star-b="'+htmlEscape(merge.ingredient_b)+'" aria-label="'+(stats.mine?'Remove your star':'Star this merge')+'" title="'+(stats.mine?'Remove your star':'Star this merge')+'" aria-pressed="'+stats.mine+'">'+(stats.mine?'★':'☆')+' '+stats.count+'</button>'
+        : '<span class="small">★ '+stats.count+'</span>';
+      const controls=(canReview?'<button class="primary" data-verify-suggestion="'+htmlEscape(merge.id)+'">Verify</button>':'')
+        +(canReject?'<button class="danger" data-reject-suggestion="'+htmlEscape(merge.id)+'">Reject</button>':'');
+      const html='<div class="candidate'+(stats.count>0?' community-starred':'')+'"><div><span class="element">'+htmlEscape(merge.ingredient_a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.ingredient_b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.proposed_result)+'</b></div><div class="row">'+starButton+controls+'</div></div>';
+      rows.push({count:stats.count,html});
+    }
+    rows.sort((a,b)=>b.count-a.count);
     $('unverifiedEmpty').classList.toggle('hidden',rows.length!==0);
     $('unverifiedList').innerHTML=rows.join('');
     document.querySelectorAll('[data-verify-local]').forEach(button=>button.addEventListener('click',()=>{
@@ -1292,7 +1288,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
         });
         if(error)throw error;
         await refreshUnverified();
-        toast(data===true?'Star added · moderators will see the request.':'Star removed.');
+        toast(data===true?'Star added.':'Star removed.');
       }catch(error){
         button.disabled=false;
         setCloudStatus('Could not update star: '+(error.message||'unknown error'));
