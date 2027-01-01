@@ -322,6 +322,12 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     $('recipeCount').textContent=rows.length;
     const names=new Set();
     rows.forEach(r=>{names.add(r.a);names.add(r.b);names.add(r.result)});
+    // Prepare the compact autocomplete index while recipe data is already being counted.
+    targetSuggestionIndex=[...names].filter(name=>typeof name==='string'&&name.length>0).map(name=>({
+      name,
+      lowerName:name.toLowerCase(),
+      length:recipeCharacterCount(name)
+    }));
     $('elementCount').textContent=names.size;
     const verifiedRows=rows.filter(r=>r.status==='confirmed');
     $('testedCount').textContent=new Set(verifiedRows.map(r=>exactPairKey(r.a,r.b))).size;
@@ -338,10 +344,16 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
   }
   function getTargetSuggestionIndex(){
     if(!targetSuggestionIndex){
-      targetSuggestionIndex=getElementIndex().map(item=>({
-        name:item.name,
-        lowerName:item.name.toLowerCase(),
-        length:recipeCharacterCount(item.name)
+      const names=new Set();
+      for(const recipe of getElementSourceRows()){
+        for(const name of [recipe.a,recipe.b,recipe.result]){
+          if(typeof name==='string'&&name.length>0)names.add(name);
+        }
+      }
+      targetSuggestionIndex=[...names].map(name=>({
+        name,
+        lowerName:name.toLowerCase(),
+        length:recipeCharacterCount(name)
       }));
     }
     return targetSuggestionIndex;
