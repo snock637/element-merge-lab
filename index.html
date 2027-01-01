@@ -1249,7 +1249,16 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       const controls=(canReview?'<button class="primary" data-verify-suggestion="'+htmlEscape(merge.id)+'">Verify</button>':'')+(canReject?'<button class="danger" data-reject-suggestion="'+htmlEscape(merge.id)+'">Reject</button>':'');
       return '<div class="candidate'+(isStarred?' community-starred':'')+'"><div><span class="element">'+htmlEscape(merge.ingredient_a)+'</span><span class="small"> + </span><span class="element">'+htmlEscape(merge.ingredient_b)+'</span><span class="small"> = </span><b class="element">'+htmlEscape(merge.proposed_result)+'</b>'+(isStarred?'<div class="small community-star-label">★ Requested for testing · '+stats.count+' star'+(stats.count===1?'':'s')+'</div>':'')+'</div><div class="row">'+starButton+controls+'</div></div>';
     });
-    const rows=localRows.concat(suggestionRows);
+    const rows=[
+      ...state.unverified.map((merge,index)=>({
+        count:suggestionStarStats.get(exactPairKey(merge.a,merge.b))?.count||0,
+        html:localRows[index]
+      })),
+      ...orderedSuggestions.map((merge,index)=>({
+        count:suggestionStarStats.get(exactPairKey(merge.ingredient_a,merge.ingredient_b))?.count||0,
+        html:suggestionRows[index]
+      }))
+    ].sort((a,b)=>b.count-a.count).map(item=>item.html);
     $('unverifiedEmpty').classList.toggle('hidden',rows.length!==0);
     $('unverifiedList').innerHTML=rows.join('');
     document.querySelectorAll('[data-verify-local]').forEach(button=>button.addEventListener('click',()=>{
