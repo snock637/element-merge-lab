@@ -74,7 +74,21 @@ Deno.serve(async (req: Request) => {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: tokenBody,
     });
-    if (!tokenResponse.ok) return json(400, { error: "Roblox rejected the authorization code. Please try linking again." });
+    if (!tokenResponse.ok) {
+      const responseText = await tokenResponse.text();
+      let providerError = "";
+      let providerDescription = "";
+      try {
+        const providerBody = JSON.parse(responseText);
+        providerError = typeof providerBody.error === "string" ? providerBody.error : "";
+        providerDescription = typeof providerBody.error_description === "string" ? providerBody.error_description : "";
+      } catch {
+        // Do not expose an unstructured provider response to the browser.
+      }
+      const detail = providerError || `HTTP ${tokenResponse.status}`;
+      const description = providerDescription ? `: ${providerDescription.slice(0, 180)}` : "";
+      return json(400, { error: `Roblox token exchange failed (${detail})${description}` });
+    }
     const tokenData = await tokenResponse.json();
     accessToken = typeof tokenData.access_token === "string" ? tokenData.access_token : "";
   } catch {
