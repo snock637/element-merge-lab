@@ -75,6 +75,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     <button class="tab" id="bulkTab" data-tab="add">Merge batch</button>
     <button class="tab" data-tab="candidates">Candidate generator</button>
     <button class="tab" data-tab="shortest">Shortest path</button>
+    <button class="tab hidden" id="leaderboardTab" data-tab="leaderboard">Leaderboard</button>
   </nav>
 
   <section id="recipes" class="view">
@@ -156,6 +157,16 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       <div class="row"><button class="primary" id="generatePairs">Generate untested pairs</button></div>
       <div id="candidateList" style="margin-top:12px"></div>
       <div class="row" id="candidatePager" style="margin-top:10px" hidden><span id="candidatePageStatus" class="small"></span><button type="button" id="candidatePrev">Previous</button><button type="button" id="candidateNext">Next 100</button></div>
+    </div>
+  </section>
+
+  <section id="leaderboard" class="view hidden">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between"><h2>Recipe leaderboard</h2><button type="button" id="refreshLeaderboard">Refresh</button></div>
+      <p class="hint">Ranked by unique recipes submitted to this shared notebook. Only submissions made after leaderboard tracking was enabled are counted.</p>
+      <div id="leaderboardStatus" class="small" role="status" aria-live="polite">Open this tab to load rankings.</div>
+      <div class="tablewrap" style="margin-top:10px"><table style="min-width:420px"><thead><tr><th>Rank</th><th>Roblox / account</th><th>Recipes submitted</th></tr></thead><tbody id="leaderboardRows"></tbody></table></div>
+      <div id="leaderboardEmpty" class="empty hidden">No recipe submissions recorded yet.</div>
     </div>
   </section>
 
@@ -479,7 +490,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     selectedElementName=button.dataset.elementName;
     renderElements();
   });
-  function showTab(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); if(tab==='recipes')renderRecipes(); if(tab==='elements')renderElements();}
+  function showTab(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==tab));document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); if(tab==='recipes')renderRecipes(); if(tab==='elements')renderElements(); if(tab==='leaderboard')refreshLeaderboard();}
   document.querySelectorAll('.tab[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
   function renderRecipes(){
     const q=$('recipeSearch').value; const sensitive=$('caseSearch').checked; const filter=$('statusFilter').value; const sortMode=$('recipeSort').value;
@@ -543,6 +554,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       const parsed=parseMergeBatch(),result=classifyBatch(parsed,knownMergePairs());
       for(const merge of result.entries)state.recipes.push({id:state.nextId++,...merge,status:'confirmed',createdAt:new Date().toISOString()});
       if(result.entries.length){
+        await recordRecipeContributions(result.entries);
         markOwnedElements(result.entries.map(merge=>merge.result));
         persist();renderRecipes();renderUnverified();
       }
@@ -557,11 +569,15 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       const parsed=parseMergeBatch(),result=classifyBatch(parsed,knownMergePairs());
       if(cloudRole==='owner'){
         for(const merge of result.entries)state.unverified.push({id:makeUnverifiedId(),...merge,createdAt:new Date().toISOString()});
-        if(result.entries.length){persist();renderUnverified();}
+        if(result.entries.length){
+          await recordRecipeContributions(result.entries);
+          persist();renderUnverified();
+        }
       }else if(result.entries.length){
         const rows=result.entries.map(merge=>({notebook_id:cloudOwnerId,user_id:cloudUser.id,ingredient_a:merge.a,ingredient_b:merge.b,proposed_result:merge.result,status:'experiment'}));
         const {error}=await cloudClient.from('notebook_suggestions').insert(rows);
         if(error)throw error;
+        await recordRecipeContributions(result.entries);
         await refreshUnverified();
       }
       $('bulkSummary').textContent=`Unverified ${result.entries.length}; ${result.duplicates} duplicates; ${parsed.tooLong} over 50 chars; ${parsed.invalid} invalid.`;
@@ -990,12 +1006,48 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
     $('robloxLinkRow').classList.toggle('hidden', !signedIn);
     $('accountUserId').textContent = signedIn ? cloudUser.id : '';
     $('bulkTab').classList.toggle('hidden', cloudRole !== 'owner' && cloudRole !== 'member');
+    $('leaderboardTab').classList.toggle('hidden', cloudRole !== 'owner' && cloudRole !== 'member');
     $('bulkVerify').classList.toggle('hidden', cloudRole !== 'owner');
     $('bulkUnverified').classList.toggle('hidden', cloudRole !== 'owner' && cloudRole !== 'member');
     if (cloudRole !== 'owner' && cloudRole !== 'member' && document.querySelector('#add.view:not(.hidden)')) showTab('recipes');
     renderRecipes();
     renderUnverified();
   }
+  async function recordRecipeContributions(entries) {
+    if (!cloudClient || !cloudUser || !cloudOwnerId || !entries.length) return;
+    const rows=entries.map(entry=>({
+      notebook_owner:cloudOwnerId,
+      user_id:cloudUser.id,
+      recipe_key:JSON.stringify([mergeSubmissionKey(entry.a,entry.b,entry.result)])
+    }));
+    const {error}=await cloudClient.from('recipe_contributions').upsert(rows,{onConflict:'notebook_owner,user_id,recipe_key',ignoreDuplicates:true});
+    if(error)throw error;
+  }
+  async function refreshLeaderboard() {
+    const status=$('leaderboardStatus');
+    if(!cloudClient || !cloudUser || !cloudOwnerId || (cloudRole!=='owner'&&cloudRole!=='member')) {
+      status.textContent='Sign in and join the shared notebook to view its leaderboard.';
+      $('leaderboardRows').innerHTML='';
+      $('leaderboardEmpty').classList.add('hidden');
+      return;
+    }
+    status.textContent='Loading rankings…';
+    $('refreshLeaderboard').disabled=true;
+    try {
+      const {data,error}=await cloudClient.rpc('get_recipe_leaderboard',{p_notebook_owner:cloudOwnerId});
+      if(error)throw error;
+      const rows=data||[];
+      $('leaderboardRows').innerHTML=rows.map((item,index)=>'<tr><td>#'+(index+1)+'</td><td>'+htmlEscape(item.username||('User '+String(item.user_id).slice(0,8)))+'</td><td><b>'+Number(item.recipe_count||0).toLocaleString()+'</b></td></tr>').join('');
+      $('leaderboardEmpty').classList.toggle('hidden',rows.length!==0);
+      status.textContent=rows.length?'Live shared-notebook rankings · '+rows.length+' contributor'+(rows.length===1?'':'s')+'.':'No submissions have been tracked yet.';
+    } catch(error) {
+      status.textContent='Could not load leaderboard: '+(error.message||'unknown error');
+    } finally {
+      $('refreshLeaderboard').disabled=false;
+    }
+  }
+  $('refreshLeaderboard').addEventListener('click',refreshLeaderboard);
+
   function scheduleOwnerSave() {
     if (cloudRole !== 'owner' || !cloudClient) return;
     clearTimeout(cloudSaveTimer);
