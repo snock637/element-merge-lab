@@ -1326,7 +1326,7 @@ main{max-width:1120px;margin:0 auto;padding:28px 18px 60px}.top{display:flex;ali
       return;
     }
 
-    if (previousRole==='member') {
+    if (previousRole==='member'||previousRole==='moderator') {
       cloudRole='local';
       cloudOwnerId=null;
       pendingSuggestionRows=[];
